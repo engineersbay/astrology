@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Astro Office Web — Product Prototype</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="proto-shell" id="proto-shell">
+      <aside class="proto-sidebar" id="proto-sidebar">
+        <div class="proto-brand" id="proto-brand">Astro Office Web</div>
+        <div class="proto-sub" id="proto-sub">Figma-like prototype · Mock data</div>
+        <div id="screen-nav"></div>
+        <div style="margin-top: 20px; padding: 0 8px">
+          <a
+            id="cost-link"
+            href="../docs/developer-cost-estimates.html"
+            style="color: #f0c14b; font-size: 0.85rem; text-decoration: none"
+            >→ Developer cost estimates</a
+          >
+        </div>
+      </aside>
+
+      <div class="proto-main">
+        <div class="proto-topbar">
+          <div>
+            <strong id="top-screen-label">Login</strong>
+            <span class="muted" style="margin-left: 8px; color: rgba(255, 248, 232, 0.55)" id="proto-interactive"
+              >Interactive HTML presentation</span
+            >
+          </div>
+          <span class="badge-mock" id="badge-mock">● Mock · No live API</span>
+        </div>
+        <div class="frame-wrap">
+          <div class="app-frame" id="app-frame">
+            <!-- screens injected here -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="mock-data.js"></script>
+    <script src="i18n.js"></script>
+    <script src="reports.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
