@@ -65,7 +65,7 @@
     state.lang = lang;
     sessionStorage.setItem("astro_proto_lang", lang);
     document.documentElement.lang =
-      lang === "mr" ? "mr" : lang === "hi" ? "hi" : lang === "kn" ? "kn" : "en";
+      lang === "mr" ? "mr" : lang === "hi" ? "hi" : lang === "kn" ? "kn" : lang === "gu" ? "gu" : "en";
     // Reset greeting in current language if chat only has default hello
     if (state.agentChatMessages.length <= 1) {
       state.agentChatMessages = [{ role: "agent", text: t("agentHello") }];
