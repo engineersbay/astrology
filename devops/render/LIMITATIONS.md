@@ -1,13 +1,11 @@
 # Render preview — limits (Engineers Bay)
 
-Astro Office Web preview runs on the **societyhub** Render Hobby workspace with SocietyHub.
-
-- One free Astro web service (`astro-office-api`) plus SocietyHub’s `societyhub-api` share **750 instance hours / month**.
-- Services sleep after about 15 minutes idle. Cold start can take about a minute.
-- Static sites (`astro-office`, SocietyHub client/manage) do not spend those hours.
-- A third always-on free web service can exhaust the quota and suspend the **whole** workspace.
-- No Render Postgres and no Render Redis. Database is TiDB Cloud Serverless (Astro’s own database name).
-- No persistent disk. This preview does not upload files to the API.
-- If usage grows, move Astro to another host or upgrade — do not keep burning shared free hours.
-- Google sign-in reuses SocietyHub’s Web client `societyhub-web`. That does not copy SocietyHub users; Astro still needs the email in its own database.
-- Secrets stay in Render env vars. Do not commit `DATABASE_URL`, `AUTH_SECRET`, or the Google client secret.
+- Astro and SocietyHub share one Hobby workspace and **750 free instance hours / month**.
+- `astro-office-api` sleeps after ~15 minutes idle; cold start can take about a minute.
+- Static sites do not spend those hours.
+- Do not add a third free web service here.
+- Hobby allows **two** custom domains without a payment method. SocietyHub already uses both, so Astro ships on `*.onrender.com` until a card is added or a SocietyHub domain is removed.
+- Database is TiDB `astro_office`, not Render Postgres.
+- No persistent disk; no file uploads on the API.
+- Google reuses `societyhub-web`. Astro still needs its own onboarded emails.
+- Secrets stay in Render env vars only.

@@ -16,7 +16,13 @@ Open http://127.0.0.1:5175 . Demo sign-in still works:
 - **Username:** `astro`
 - **Password:** `demo123`
 
-Google sign-in uses SocietyHub’s existing Web client. The Gmail must already be seeded (`SEED_USER_EMAIL`) and listed as an OAuth test user. See [`devops/render/README.md`](devops/render/README.md).
+Google sign-in uses SocietyHub’s existing Web client. The email must already be seeded (`SEED_USER_EMAIL`) and listed as an OAuth test user. See [`devops/render/README.md`](devops/render/README.md).
+
+**Live preview (Engineers Bay Render):**
+
+- Site: https://astro-office.onrender.com
+- API: https://astro-office-api.onrender.com/health
+- Repo: https://github.com/engineersbay/astrology
 
 Cost document: [`docs/developer-cost-estimates.html`](docs/developer-cost-estimates.html).
 
