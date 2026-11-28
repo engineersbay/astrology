@@ -20,7 +20,8 @@ Google sign-in uses SocietyHub’s existing Web client. The email must already b
 
 **Live preview (Engineers Bay Render):**
 
-- Site: https://astro-office.onrender.com
+- Site: `https://astroat.engineersbay.in` (DNS CNAME → `astro-office.onrender.com`)
+- Fallback: https://astro-office.onrender.com
 - API: https://astro-office-api.onrender.com/health
 - Repo: https://github.com/engineersbay/astrology
 
