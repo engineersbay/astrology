@@ -1,6 +1,6 @@
 # Astro Office on the societyhub (Engineers Bay) Render workspace.
 # Shares Hobby free hours with SocietyHub.
-# Site custom domain: astro-office.engineersbay.in (API stays on *.onrender.com on Hobby).
+# Site custom domain: astrooffice.engineersbay.in (API stays on *.onrender.com on Hobby).
 services:
   - type: web
     name: astro-office-api
@@ -25,7 +25,7 @@ services:
       - key: GOOGLE_CLIENT_ID
         value: 583640086898-uhmdenf6kpv8iskvdaju4pk4gpbmae20.apps.googleusercontent.com
       - key: CORS_ORIGIN
-        value: https://astro-office.engineersbay.in,https://astro-office.onrender.com
+        value: https://astrooffice.engineersbay.in,https://astro-office.onrender.com
       - key: SEED_USER_EMAIL
         sync: false
       - key: SEED_USER_NAME
