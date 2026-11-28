@@ -1,0 +1,13 @@
+{
+  "name": "@astro-office/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5175 --host 127.0.0.1 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5175 --host 127.0.0.1 --strictPort"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

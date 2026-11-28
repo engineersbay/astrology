@@ -1249,3 +1249,21 @@ table.data tr:nth-child(even) td {
     display: none;
   }
 }
+
+.google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  margin: 8px 0 4px;
+}
+
+.preview-save {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.preview-save h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}

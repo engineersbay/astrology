@@ -16,6 +16,8 @@
     modal: null,
     toast: null,
     lang: sessionStorage.getItem("astro_proto_lang") || "en",
+    sessionUser: null,
+    apiClients: [],
     agentChatOpen: false,
     agentChatMessages: [],
     recent: (() => {
@@ -182,10 +184,33 @@
 
   function logout() {
     state.loggedIn = false;
+    state.sessionUser = null;
+    state.apiClients = [];
     sessionStorage.removeItem("astro_proto_auth");
+    sessionStorage.removeItem("astro_preview_token");
+    M.clients = M.clients.filter((c) => !String(c.id).startsWith("api-"));
     state.screen = "login";
     state.modal = null;
     render();
+  }
+
+  function mergeApiClients(rows) {
+    const mocks = M.clients.filter((c) => !String(c.id).startsWith("api-"));
+    const base = mocks.find((c) => c.id === "c1") || mocks[0] || {};
+    state.apiClients = Array.isArray(rows) ? rows : [];
+    const mapped = state.apiClients.map((row) => ({
+      ...base,
+      id: "api-" + row.id,
+      apiId: row.id,
+      name: row.name,
+      place: row.place || "",
+      group: "Preview",
+      summary: row.notes || [row.name, row.place].filter(Boolean).join(" · "),
+    }));
+    M.clients = mapped.concat(mocks);
+    if (!M.clients.some((c) => c.id === state.selectedClientId)) {
+      state.selectedClientId = M.clients[0] ? M.clients[0].id : null;
+    }
   }
 
   function esc(s) {
@@ -211,6 +236,9 @@
           <h2 style="margin:0">${esc(t("loginTitle"))}</h2>
           ${langSelectHtml("login-lang")}
         </div>
+        <p class="login-hint" id="google-hint" hidden>${esc(t("googleHint"))}</p>
+        <div id="google-signin-slot" class="google-slot"></div>
+        <p class="login-error" id="google-signin-status"></p>
         <p class="login-hint">${esc(t("loginHint"))}</p>
         <form id="login-form">
           <div class="field">
@@ -262,7 +290,7 @@
         <button class="tool-btn" data-go="faq" title="Help">?</button>
         <div style="flex:1"></div>
         ${langSelectHtml("app-lang")}
-        <span class="muted" style="font-size:0.8rem">${esc(t("userLocal"))}</span>
+        <span class="muted" style="font-size:0.8rem">${esc(state.sessionUser?.email || t("userLocal"))}</span>
         <button class="btn btn-ghost btn-sm" id="btn-logout">${esc(t("logout"))}</button>
       </div>
       <div class="app-tabs">
@@ -434,6 +462,20 @@
           <button class="btn btn-ghost" data-action="save">${esc(t("save"))}</button>
           <button class="btn btn-ghost" data-go="dashboard">${esc(t("close"))}</button>
         </div>
+        ${
+          window.ASTRO_PREVIEW_CONFIG && window.ASTRO_PREVIEW_CONFIG.apiUrl && state.sessionUser
+            ? `<form id="preview-client-form" class="preview-save">
+                <h3>${esc(t("saveToPreview"))}</h3>
+                <div class="form-grid">
+                  <div class="field"><label>${esc(t("name"))}</label><input name="name" required /></div>
+                  <div class="field"><label>${esc(t("place"))}</label><input name="place" /></div>
+                  <div class="field span-2"><label>${esc(t("notes"))}</label><input name="notes" /></div>
+                </div>
+                <button class="btn btn-primary" type="submit">${esc(t("save"))}</button>
+                <p class="login-error" id="preview-save-error"></p>
+              </form>`
+            : ""
+        }
       </div>`);
   }
 
@@ -1156,6 +1198,9 @@
     }
     renderNav();
     bindFrame();
+    if (window.AstroPreview && typeof window.AstroPreview.onRendered === "function") {
+      window.AstroPreview.onRendered();
+    }
     const chatBody = document.getElementById("agent-chat-body");
     if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
   }
@@ -1323,6 +1368,27 @@
       render();
     }
   });
+
+  window.AstroApp = {
+    refresh() {
+      render();
+    },
+    enterSession(user, rows) {
+      state.sessionUser = user;
+      state.loggedIn = true;
+      sessionStorage.setItem("astro_proto_auth", "1");
+      mergeApiClients(rows || []);
+      if (state.screen === "login") state.screen = "dashboard";
+      render();
+    },
+    addApiClient(row) {
+      const rest = state.apiClients.filter((item) => item.id !== row.id);
+      mergeApiClients([row, ...rest]);
+      state.selectedClientId = "api-" + row.id;
+      state.screen = "horoscopes";
+      toast(t("savedDb"));
+    },
+  };
 
   render();
 })();

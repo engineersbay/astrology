@@ -1,21 +1,24 @@
 # Astro Office Web
 
-Interactive **Figma-like HTML product prototype** (mock data) plus a separate **developer cost & estimates** document for a React + TypeScript + Node.js astrology suite, inspired by Astro-Office, targeting local **IIS** deployment.
+Interactive **Figma-like HTML product prototype** (mock charts) plus a **free Render preview**: one Node API, one Vite static site, and a database outside Render. The paid product (React + TypeScript + Node on IIS) is still the cost document, not this folder.
 
 ## Quick start
 
-1. Open the prototype in a browser (no build step):
+```bash
+npm install
+cp .env.example .env
+# set SEED_USER_EMAIL to the Gmail you will click
+npm run dev:preview
+```
 
-   [`presentation/index.html`](presentation/index.html)
+Open http://127.0.0.1:5175 . Demo sign-in still works:
 
-2. Sign in with demo credentials:
+- **Username:** `astro`
+- **Password:** `demo123`
 
-   - **Username:** `astro`
-   - **Password:** `demo123`
+Google sign-in uses SocietyHub’s existing Web client. The Gmail must already be seeded (`SEED_USER_EMAIL`) and listed as an OAuth test user. See [`devops/render/README.md`](devops/render/README.md).
 
-3. Open the cost document:
-
-   [`docs/developer-cost-estimates.html`](docs/developer-cost-estimates.html)
+Cost document: [`docs/developer-cost-estimates.html`](docs/developer-cost-estimates.html).
 
 ## What the prototype includes
 
@@ -29,9 +32,11 @@ Interactive **Figma-like HTML product prototype** (mock data) plus a separate **
 
 Left sidebar = Figma-like screen navigator for demos.
 
-## Tech (future build — not in this folder yet)
+## Tech
 
-| Layer | Choice |
+The free preview in this folder is the HTML UI plus a Node API (`GET /health`, Google sign-in, saved clients). The table below is still the later paid product.
+
+| Layer | Paid proposal |
 |--------|--------|
 | UI | React + TypeScript |
 | API | Node.js (TypeScript) gateway |
@@ -43,17 +48,15 @@ Left sidebar = Figma-like screen navigator for demos.
 ## Project layout
 
 ```
-presentation/
-  index.html      # Prototype shell
-  styles.css
-  app.js          # Navigation, auth, screens
-  mock-data.js    # Dummy clients, reports, modules
-  reports.js      # Chart SVG / report helpers
-docs/
-  developer-cost-estimates.html
+apps/web/          Vite static site (prototype UI)
+apps/api/          Node API: /health, Google sign-in, clients
+render.yaml        Render Hobby blueprint (free API + static site)
+devops/render/     Preview runbook and limits
+docs/              Developer cost estimates
 ```
 
 ## Notes
 
-- All calculations and reports are **dummy** — no live astrology API calls.
+- Chart calculations and reports are still **dummy**. Clients saved from Horoscopes are stored when the preview API is signed in.
+- Render hosting steps: [`devops/render/README.md`](devops/render/README.md).
 - Reference materials: Astro-Office screenshots, `Demo - Astro-Office - 2025.pdf`, books such as *Computer Astrology*.

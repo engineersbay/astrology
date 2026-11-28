@@ -1,0 +1,51 @@
+# Astro Office on the societyhub (Engineers Bay) Render workspace.
+# Shares Hobby free hours with SocietyHub. Custom domains: astroat / api.astroat.
+services:
+  - type: web
+    name: astro-office-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    pullRequestPreviewsEnabled: false
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        value: 583640086898-uhmdenf6kpv8iskvdaju4pk4gpbmae20.apps.googleusercontent.com
+      - key: CORS_ORIGIN
+        value: https://astroat.engineersbay.in
+      - key: SEED_USER_EMAIL
+        sync: false
+      - key: SEED_USER_NAME
+        value: Preview astrologer
+
+  - type: web
+    name: astro-office
+    runtime: static
+    branch: main
+    autoDeploy: true
+    pullRequestPreviewsEnabled: false
+    buildCommand: npm ci && npm run build -w @astro-office/web
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        value: https://api.astroat.engineersbay.in
+      - key: VITE_GOOGLE_CLIENT_ID
+        value: 583640086898-uhmdenf6kpv8iskvdaju4pk4gpbmae20.apps.googleusercontent.com

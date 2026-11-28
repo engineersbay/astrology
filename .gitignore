@@ -1,1 +1,11 @@
 .DS_Store
+node_modules/
+dist/
+coverage/
+apps/web/dist/
+apps/api/coverage/
+.env
+.env.local
+apps/api/.env
+apps/web/.env
+*.log

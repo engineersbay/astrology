@@ -1,0 +1,22 @@
+{
+  "name": "astro-office",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @astro-office/web",
+    "dev:api": "npm run dev -w @astro-office/api",
+    "dev:preview": "node scripts/dev-preview.js",
+    "start": "npm start -w @astro-office/api",
+    "build": "npm run build -w @astro-office/web",
+    "db:prepare": "npm run migrate -w @astro-office/api && npm run seed -w @astro-office/api",
+    "test:unit": "npm run test:unit -w @astro-office/api",
+    "test:integration": "npm run test:integration -w @astro-office/api",
+    "test:ci": "npm run test:ci -w @astro-office/api && npm run build -w @astro-office/web"
+  }
+}
