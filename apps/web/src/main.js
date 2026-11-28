@@ -136,7 +136,7 @@ window.AstroPreview = {
     const hint = document.getElementById("google-hint");
     if (hint) hint.hidden = !googleClientId;
     const badge = document.getElementById("badge-mock");
-    if (badge && apiUrl) badge.textContent = "● Preview API";
+    if (badge && apiUrl) badge.textContent = "● " + uiText("mockBadge");
     mountGoogleButton();
     const form = document.getElementById("preview-client-form");
     if (form) form.onsubmit = onPreviewSubmit;
