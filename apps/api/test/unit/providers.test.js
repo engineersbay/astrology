@@ -19,6 +19,7 @@ import {
   displayNameFromEmail,
   isAdmin,
   isApproved,
+  isSuperAdmin,
   USER_ROLE,
   USER_STATUS,
 } from "../../src/user-access.js";
@@ -38,6 +39,9 @@ test("user-access helpers", () => {
   assert.equal(isApproved({ status: USER_STATUS.approved }), true);
   assert.equal(isApproved({ status: USER_STATUS.pending }), false);
   assert.equal(isAdmin({ status: USER_STATUS.approved, role: USER_ROLE.admin }), true);
+  assert.equal(isAdmin({ status: USER_STATUS.approved, role: USER_ROLE.superadmin }), true);
+  assert.equal(isSuperAdmin({ status: USER_STATUS.approved, role: USER_ROLE.superadmin }), true);
+  assert.equal(isSuperAdmin({ status: USER_STATUS.approved, role: USER_ROLE.admin }), false);
   assert.equal(isAdmin({ status: USER_STATUS.approved, role: USER_ROLE.user }), false);
   assert.equal(authDenialCode(null), "pending_approval");
   assert.equal(authDenialCode({ status: USER_STATUS.pending }), "pending_approval");
@@ -252,7 +256,8 @@ test("prokerala match dosha panchang and request failure", async () => {
 test("seedPreview creates admin and sample client", async () => {
   const store = createMemoryStore();
   const user = await seedPreview(store, { email: "seed@example.com", name: "Seed" });
-  assert.equal(user.role, USER_ROLE.admin);
+  assert.equal(user.role, USER_ROLE.superadmin);
+  assert.equal(isAdmin(user), true);
   const clients = await store.listClients(user.id);
   assert.equal(clients.length, 1);
   assert.equal(clients[0].dob, "1985-03-12");

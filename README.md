@@ -7,7 +7,7 @@ React + TypeScript client and Node/Express API for the Engineers Bay Astro Offic
 ```bash
 npm install
 cp .env.example .env
-# set SEED_USER_EMAIL to the Gmail you will use (becomes approved admin)
+# set SEED_USER_EMAIL to the Gmail you will use (becomes approved superadmin)
 npm run dev:preview
 ```
 
@@ -39,7 +39,7 @@ See `.env.example`. Important keys:
 
 - `ASTROLOGY_PROVIDER=mock|prokerala` + `PROKERALA_CLIENT_ID` / `PROKERALA_CLIENT_SECRET`
 - `LLM_PROVIDER=mock|azure` + `AZURE_OPENAI_*`
-- `SEED_USER_EMAIL` (approved admin on migrate/seed)
+- `SEED_USER_EMAIL` (approved **superadmin** on migrate/seed; production uses `sandesh@engineersbay.in`)
 
 ## Tests
 

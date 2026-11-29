@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: "astro@demo.local",
         name: "Demo Astrologer",
         status: "approved",
-        role: "admin",
+        role: "superadmin",
       });
       setClients([
         {

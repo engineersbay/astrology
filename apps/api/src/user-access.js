@@ -7,6 +7,7 @@ export const USER_STATUS = {
 export const USER_ROLE = {
   user: "user",
   admin: "admin",
+  superadmin: "superadmin",
 };
 
 export function isApproved(user) {
@@ -14,7 +15,14 @@ export function isApproved(user) {
 }
 
 export function isAdmin(user) {
-  return isApproved(user) && user?.role === USER_ROLE.admin;
+  return (
+    isApproved(user) &&
+    (user?.role === USER_ROLE.admin || user?.role === USER_ROLE.superadmin)
+  );
+}
+
+export function isSuperAdmin(user) {
+  return isApproved(user) && user?.role === USER_ROLE.superadmin;
 }
 
 export function authDenialCode(user) {

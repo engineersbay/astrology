@@ -413,7 +413,7 @@ export function UsersScreen() {
   const { user, demo } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" || user?.role === "superadmin";
 
   async function load() {
     if (demo || !hasApi()) {

@@ -31,15 +31,15 @@ services:
       - key: SEED_USER_NAME
         value: Preview astrologer
       - key: ASTROLOGY_PROVIDER
-        value: mock
+        value: prokerala
       - key: PROKERALA_CLIENT_ID
         sync: false
       - key: PROKERALA_CLIENT_SECRET
         sync: false
       - key: LLM_PROVIDER
-        value: mock
+        value: azure
       - key: AZURE_OPENAI_ENDPOINT
-        sync: false
+        value: https://agenticaistage5b21.openai.azure.com/
       - key: AZURE_OPENAI_API_KEY
         sync: false
       - key: AZURE_OPENAI_DEPLOYMENT

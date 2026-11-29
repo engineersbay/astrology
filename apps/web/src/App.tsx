@@ -53,7 +53,7 @@ export function App() {
   }
 
   const groups = NAV.reduce<Record<string, typeof NAV[number][]>>((acc, item) => {
-    if (item.id === "users" && user?.role !== "admin") return acc;
+    if (item.id === "users" && user?.role !== "admin" && user?.role !== "superadmin") return acc;
     (acc[item.group] ||= []).push(item);
     return acc;
   }, {});
@@ -150,7 +150,7 @@ export function App() {
                   </button>
                 </div>
                 <div className="app-tabs">
-                  {NAV.filter((n) => n.id !== "users" || user.role === "admin").map((n) => (
+                  {NAV.filter((n) => n.id !== "users" || user.role === "admin" || user.role === "superadmin").map((n) => (
                     <button key={n.id} type="button" className={screen === n.id ? "active" : ""} onClick={() => go(n.id)}>
                       {n.label}
                     </button>

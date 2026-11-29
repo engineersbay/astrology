@@ -16,7 +16,7 @@ export async function seedPreview(store, { email, name, sampleClient = SEEDED_CL
     email,
     name,
     status: USER_STATUS.approved,
-    role: USER_ROLE.admin,
+    role: USER_ROLE.superadmin,
   });
   const existing = await store.listClients(user.id);
   if (existing.length === 0) {
