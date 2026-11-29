@@ -1792,12 +1792,54 @@ table.data tr:nth-child(even) td {
   background: #fff;
 }
 
+.agent-chat-scope label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
 .agent-chat-scope select {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 7px 10px;
   background: #fffdf8;
+}
+
+.agent-chat-scope-hint {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.agent-history-banner {
+  align-self: center;
+  background: rgba(122, 31, 43, 0.08);
+  color: var(--maroon);
+  border: 1px solid rgba(122, 31, 43, 0.15);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.72rem;
+  margin-bottom: 4px;
+}
+
+.agent-day-sep {
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 6px 0 2px;
+}
+
+.agent-msg-meta.user-meta {
+  color: rgba(255, 248, 232, 0.75);
+  margin-bottom: 4px;
 }
 
 .agent-chat-body {

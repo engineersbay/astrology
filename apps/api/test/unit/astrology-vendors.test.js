@@ -19,6 +19,21 @@ const birth = {
   tz: "+05:30",
 };
 
+test("memory store agent chat history is scoped by client", async () => {
+  const { createMemoryStore } = await import("../../src/memory-store.js");
+  const store = createMemoryStore();
+  await store.saveAgentChat(1, 9, [
+    { role: "user", content: "career?", at: "2026-01-01T10:00:00.000Z" },
+    { role: "bot", content: "Mercury dasha", at: "2026-01-01T10:00:01.000Z" },
+  ]);
+  const a = await store.getAgentChat(1, 9);
+  assert.equal(a.messages.length, 2);
+  const b = await store.getAgentChat(1, 10);
+  assert.equal(b.messages.length, 0);
+  await store.clearAgentChat(1, 9);
+  assert.equal((await store.getAgentChat(1, 9)).messages.length, 0);
+});
+
 test("mock adapter covers extended capabilities", async () => {
   const mock = createMockAstrologyProvider();
   assert.equal(mock.live, false);

@@ -81,6 +81,9 @@ test("unavailable store rejects every operation", async () => {
     "summarizeUsage",
     "getCalc",
     "setCalc",
+    "getAgentChat",
+    "saveAgentChat",
+    "clearAgentChat",
   ]) {
     await assert.rejects(store[name](), /database_unavailable/);
   }
@@ -94,6 +97,7 @@ test("mysql store runs schema SQL and maps rows", async () => {
     [[]], // calc_cache table
     [[]], // usage_events table
     [[]], // app_settings table
+    [[]], // agent_chats table
     ...Array.from({ length: 2 }, () => existingCol), // user columns
     ...Array.from({ length: 11 }, () => existingCol), // client columns
     [{ affectedRows: 1 }],
@@ -156,11 +160,12 @@ test("mysql store runs schema SQL and maps rows", async () => {
   assert.match(pool.calls[2].sql, /CREATE TABLE IF NOT EXISTS calc_cache/);
   assert.match(pool.calls[3].sql, /CREATE TABLE IF NOT EXISTS usage_events/);
   assert.match(pool.calls[4].sql, /CREATE TABLE IF NOT EXISTS app_settings/);
+  assert.match(pool.calls[5].sql, /CREATE TABLE IF NOT EXISTS agent_chats/);
 
   const user = await store.ensureUser({ email: " A@Example.com ", name: "Asha" });
   assert.equal(user.email, "a@example.com");
   assert.equal(user.googleSub, null);
-  assert.match(pool.calls[18].sql, /ON DUPLICATE KEY UPDATE/);
+  assert.match(pool.calls[19].sql, /ON DUPLICATE KEY UPDATE/);
 
   assert.equal(await store.findUserByEmail("missing@example.com"), null);
   assert.equal((await store.findUserById(3)).googleSub, "sub");

@@ -22,7 +22,7 @@ function normalizeChatMessages(messages = []) {
       return { role, content };
     })
     .filter(Boolean)
-    .slice(-24);
+    .slice(-40);
 }
 
 function clientProfileBlock(clientContext) {

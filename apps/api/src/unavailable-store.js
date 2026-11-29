@@ -25,5 +25,8 @@ export function createUnavailableStore() {
     summarizeUsage: fail,
     getAppSettings: fail,
     setAppSettings: fail,
+    getAgentChat: fail,
+    saveAgentChat: fail,
+    clearAgentChat: fail,
   };
 }

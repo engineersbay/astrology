@@ -238,9 +238,54 @@ test("an approved Gmail can sign in, create a geo client, and use calc routes", 
   const agent = await request(app)
     .post("/v1/agent/chat")
     .set("Authorization", `Bearer ${token}`)
-    .send({ messages: [{ role: "user", content: "Show kundli summary" }], language: "en" });
+    .send({
+      messages: [{ role: "user", content: "Show kundli summary" }],
+      language: "en",
+      clientId: created.body.client?.id || created.body.id,
+    });
   assert.equal(agent.status, 200);
   assert.ok(agent.body.reply);
+
+  const clientId = created.body.client.id;
+  const history = await request(app)
+    .get("/v1/agent/history")
+    .query({ clientId })
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(history.status, 200);
+  assert.ok(history.body.messages.length >= 2);
+  assert.equal(history.body.messages[0].role, "user");
+
+  const putHistory = await request(app)
+    .put("/v1/agent/history")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      clientId,
+      messages: [
+        { role: "user", content: "hello again" },
+        { role: "assistant", content: "continuing for this profile" },
+        { role: "user", content: "" },
+      ],
+    });
+  assert.equal(putHistory.status, 200);
+  assert.equal(putHistory.body.messages.length, 2);
+  assert.equal(putHistory.body.messages[1].role, "bot");
+
+  const reloaded = await request(app)
+    .get("/v1/agent/history")
+    .query({ clientId })
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(reloaded.body.messages[1].content, "continuing for this profile");
+
+  const cleared = await request(app)
+    .delete("/v1/agent/history")
+    .query({ clientId })
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.messages.length, 0);
+
+  const emptyScope = await request(app).get("/v1/agent/history").set("Authorization", `Bearer ${token}`);
+  assert.equal(emptyScope.status, 200);
+  assert.equal(emptyScope.body.clientId, 0);
 
   const users = await request(app).get("/v1/admin/users").set("Authorization", `Bearer ${token}`);
   assert.equal(users.status, 200);
@@ -302,7 +347,7 @@ test("CORS allows the static site origin and a database error stays a 500", asyn
   const preflight = await request(app).options("/v1/clients").set("Origin", "http://localhost:5175");
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers["access-control-allow-origin"], "http://localhost:5175");
-  assert.equal(preflight.headers["access-control-allow-methods"], "GET, POST, PUT, OPTIONS");
+  assert.equal(preflight.headers["access-control-allow-methods"], "GET, POST, PUT, DELETE, OPTIONS");
 
   const settingsPreflight = await request(app)
     .options("/v1/admin/settings")
@@ -310,7 +355,7 @@ test("CORS allows the static site origin and a database error stays a 500", asyn
     .set("Access-Control-Request-Method", "PUT");
   assert.equal(settingsPreflight.status, 204);
   assert.equal(settingsPreflight.headers["access-control-allow-origin"], "http://localhost:5175");
-  assert.equal(settingsPreflight.headers["access-control-allow-methods"], "GET, POST, PUT, OPTIONS");
+  assert.equal(settingsPreflight.headers["access-control-allow-methods"], "GET, POST, PUT, DELETE, OPTIONS");
 
   const blocked = await request(app).get("/health").set("Origin", "https://evil.example");
   assert.equal(blocked.status, 200);
@@ -408,4 +453,73 @@ test("rejected users cannot sign in", async () => {
   const res = await request(app).post("/v1/auth/google").send({ idToken: "tok" });
   assert.equal(res.status, 403);
   assert.equal(res.body.error, "access_denied");
+});
+
+test("agent history tolerates missing methods and save failures", async () => {
+  const store = createMemoryStore();
+  const user = await store.ensureUser({
+    email: "hist@example.com",
+    name: "Hist",
+    status: USER_STATUS.approved,
+    role: USER_ROLE.user,
+  });
+  const token = signSession({ sub: user.id, email: user.email }, "test-secret");
+
+  // GET with no getAgentChat → empty history payload
+  const bare = Object.assign(store, { getAgentChat: undefined });
+  const appMissingGet = createApp({
+    config: config(),
+    store: bare,
+    ...providers(),
+  });
+  const empty = await request(appMissingGet)
+    .get("/v1/agent/history")
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(empty.status, 200);
+  assert.deepEqual(empty.body.messages, []);
+
+  // DELETE without clearAgentChat → 503
+  const noClear = createMemoryStore();
+  await noClear.ensureUser({
+    email: "hist@example.com",
+    name: "Hist",
+    status: USER_STATUS.approved,
+    role: USER_ROLE.user,
+  });
+  Object.assign(noClear, { clearAgentChat: undefined });
+  const appNoClear = createApp({ config: config(), store: noClear, ...providers() });
+  const denied = await request(appNoClear)
+    .delete("/v1/agent/history")
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(denied.status, 503);
+
+  // Chat still succeeds when saveAgentChat throws
+  const flaky = createMemoryStore();
+  await flaky.ensureUser({
+    email: "hist@example.com",
+    name: "Hist",
+    status: USER_STATUS.approved,
+    role: USER_ROLE.user,
+  });
+  flaky.saveAgentChat = async () => {
+    throw new Error("persist_failed");
+  };
+  flaky.recordUsage = async () => {
+    throw new Error("meter_failed");
+  };
+  const appFlaky = createApp({ config: config(), store: flaky, ...providers() });
+  const chat = await request(appFlaky)
+    .post("/v1/agent/chat")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ messages: [{ role: "user", content: "hi" }] });
+  assert.equal(chat.status, 200);
+  assert.ok(chat.body.reply);
+
+  // PUT without saveAgentChat → 503
+  Object.assign(flaky, { saveAgentChat: undefined });
+  const putDenied = await request(appFlaky)
+    .put("/v1/agent/history")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ messages: [{ role: "user", content: "x" }] });
+  assert.equal(putDenied.status, 503);
 });

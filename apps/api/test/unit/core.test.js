@@ -123,7 +123,7 @@ test("parseCorsOrigins and middleware", () => {
   let preflightNext = 0;
   middleware(mockReq("http://localhost:5175", "OPTIONS"), preflight, () => preflightNext++);
   assert.equal(preflight.statusCode, 204);
-  assert.equal(preflight.headers["Access-Control-Allow-Methods"], "GET, POST, PUT, OPTIONS");
+  assert.equal(preflight.headers["Access-Control-Allow-Methods"], "GET, POST, PUT, DELETE, OPTIONS");
   assert.equal(preflightNext, 0);
 
   const bare = mockRes();

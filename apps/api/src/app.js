@@ -499,6 +499,54 @@ export function createApp({
     provider.getTara(await resolveBirth(req.body, user, store)),
   );
 
+  app.get(
+    "/v1/agent/history",
+    asyncRoute(async (req, res) => {
+      const user = await requireApprovedUser(req, config, store);
+      const clientId = Number(req.query.clientId) || 0;
+      if (!store.available || typeof store.getAgentChat !== "function") {
+        res.json({ clientId, messages: [], updatedAt: null });
+        return;
+      }
+      const chat = await store.getAgentChat(user.id, clientId);
+      res.json({ clientId, ...chat });
+    }),
+  );
+
+  app.put(
+    "/v1/agent/history",
+    asyncRoute(async (req, res) => {
+      const user = await requireApprovedUser(req, config, store);
+      if (!store.available || typeof store.saveAgentChat !== "function") {
+        throw new AppError(503, "database_unavailable");
+      }
+      const clientId = Number(req.body?.clientId) || 0;
+      const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+      const normalized = messages
+        .map((m) => ({
+          role: m?.role === "assistant" || m?.role === "bot" ? "bot" : "user",
+          content: String(m?.content || "").slice(0, 8000),
+          at: m?.at || new Date().toISOString(),
+        }))
+        .filter((m) => m.content);
+      const chat = await store.saveAgentChat(user.id, clientId, normalized);
+      res.json({ clientId, ...chat });
+    }),
+  );
+
+  app.delete(
+    "/v1/agent/history",
+    asyncRoute(async (req, res) => {
+      const user = await requireApprovedUser(req, config, store);
+      if (!store.available || typeof store.clearAgentChat !== "function") {
+        throw new AppError(503, "database_unavailable");
+      }
+      const clientId = Number(req.query.clientId) || 0;
+      const chat = await store.clearAgentChat(user.id, clientId);
+      res.json({ clientId, ...chat });
+    }),
+  );
+
   app.post(
     "/v1/agent/chat",
     asyncRoute(async (req, res) => {
@@ -520,12 +568,32 @@ export function createApp({
         store,
         clientContext,
       });
+      // Persist full thread for this client so history restores on profile select.
+      if (store.available && typeof store.saveAgentChat === "function") {
+        const thread = [
+          ...messages.map((m) => ({
+            role: m?.role === "assistant" || m?.role === "bot" ? "bot" : "user",
+            content: String(m?.content || ""),
+            at: m?.at || undefined,
+          })),
+          {
+            role: "bot",
+            content: String(result.reply || ""),
+            at: new Date().toISOString(),
+          },
+        ].filter((m) => m.content);
+        try {
+          await store.saveAgentChat(user.id, clientId || 0, thread);
+        } catch {
+          // History persistence must not break the reply.
+        }
+      }
       await recordUsageSafe(store, {
         userId: user.id,
         eventType: "agent_chat",
         meta: clientId ? { clientId } : null,
       });
-      res.json(result);
+      res.json({ ...result, historySaved: true });
     }),
   );
 

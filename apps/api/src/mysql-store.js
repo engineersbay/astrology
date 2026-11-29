@@ -214,5 +214,39 @@ export function createMysqlStore(pool) {
       }
       return this.getAppSettings();
     },
+    async getAgentChat(userId, clientId = 0) {
+      const [rows] = await pool.query(
+        "SELECT messages_json, updated_at FROM agent_chats WHERE user_id = ? AND client_id = ? LIMIT 1",
+        [Number(userId), Number(clientId) || 0],
+      );
+      if (!rows[0]) return { messages: [], updatedAt: null };
+      let messages = [];
+      try {
+        messages = JSON.parse(rows[0].messages_json);
+      } catch {
+        messages = [];
+      }
+      return {
+        messages: Array.isArray(messages) ? messages : [],
+        updatedAt: rows[0].updated_at ? new Date(rows[0].updated_at).toISOString() : null,
+      };
+    },
+    async saveAgentChat(userId, clientId = 0, messages = []) {
+      const list = Array.isArray(messages) ? messages.slice(-80) : [];
+      await pool.query(
+        `INSERT INTO agent_chats (user_id, client_id, messages_json)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE messages_json = VALUES(messages_json), updated_at = CURRENT_TIMESTAMP`,
+        [Number(userId), Number(clientId) || 0, JSON.stringify(list)],
+      );
+      return this.getAgentChat(userId, clientId);
+    },
+    async clearAgentChat(userId, clientId = 0) {
+      await pool.query("DELETE FROM agent_chats WHERE user_id = ? AND client_id = ?", [
+        Number(userId),
+        Number(clientId) || 0,
+      ]);
+      return { messages: [], updatedAt: null };
+    },
   };
 }

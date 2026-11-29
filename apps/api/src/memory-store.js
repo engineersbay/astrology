@@ -8,6 +8,11 @@ export function createMemoryStore() {
   const calcCache = new Map();
   const usageEvents = [];
   const appSettings = new Map();
+  const agentChats = new Map();
+
+  function agentKey(userId, clientId) {
+    return `${Number(userId)}:${Number(clientId) || 0}`;
+  }
 
   function publicUser(user) {
     return {
@@ -197,6 +202,22 @@ export function createMemoryStore() {
         else appSettings.set(key, String(value));
       }
       return this.getAppSettings();
+    },
+    async getAgentChat(userId, clientId = 0) {
+      const hit = agentChats.get(agentKey(userId, clientId));
+      return hit ? structuredClone(hit) : { messages: [], updatedAt: null };
+    },
+    async saveAgentChat(userId, clientId = 0, messages = []) {
+      const payload = {
+        messages: Array.isArray(messages) ? structuredClone(messages).slice(-80) : [],
+        updatedAt: new Date().toISOString(),
+      };
+      agentChats.set(agentKey(userId, clientId), payload);
+      return payload;
+    },
+    async clearAgentChat(userId, clientId = 0) {
+      agentChats.delete(agentKey(userId, clientId));
+      return { messages: [], updatedAt: null };
     },
   };
 }
