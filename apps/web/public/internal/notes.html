@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Astro Office — Internal notes</title>
+    <style>
+      body { font-family: Georgia, "Times New Roman", serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #2a1f14; line-height: 1.5; }
+      h1 { font-size: 1.6rem; }
+      code { background: #f3ebe1; padding: 0.1rem 0.35rem; }
+      a { color: #7a3b12; }
+    </style>
+  </head>
+  <body>
+    <h1>Internal notes summary</h1>
+    <p>Mirrored from <code>docs/INTERNAL.md</code> for Settings access. Not linked from marketing chrome.</p>
+    <ul>
+      <li>Product sign-in is Google-only; approval gate enforced by API.</li>
+      <li>Seed superadmin: <code>SEED_USER_EMAIL</code> on migrate.</li>
+      <li>Usage events meter client/chart/match/panchang/agent for future INR billing.</li>
+      <li>Provider secrets: Render env is bootstrap; Settings overrides (TiDB <code>app_settings</code>) win when set.</li>
+      <li>Legacy presentation assets live under <code>apps/web/legacy/</code>.</li>
+    </ul>
+    <p><a href="/internal/developer-cost-estimates.html">Developer cost estimates</a> · <a href="/internal/presentation-inventory.html">Presentation inventory</a></p>
+  </body>
+</html>

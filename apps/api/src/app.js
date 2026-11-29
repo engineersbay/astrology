@@ -11,7 +11,12 @@ import {
   displayNameFromEmail,
   isAdmin,
   isApproved,
+  isSuperAdmin,
 } from "./user-access.js";
+import {
+  publicSettingsView,
+  sanitizeSettingsInput,
+} from "./settings.js";
 
 function asyncRoute(fn) {
   return (req, res, next) => {
@@ -39,6 +44,12 @@ async function requireApprovedUser(req, config, store) {
 async function requireAdmin(req, config, store) {
   const user = await requireApprovedUser(req, config, store);
   if (!isAdmin(user)) throw new AppError(403, "admin_required");
+  return user;
+}
+
+async function requireSuperAdmin(req, config, store) {
+  const user = await requireApprovedUser(req, config, store);
+  if (!isSuperAdmin(user)) throw new AppError(403, "superadmin_required");
   return user;
 }
 
@@ -77,18 +88,31 @@ export function handleError(err, _req, res, next) {
   res.status(500).json({ error: "internal" });
 }
 
-export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) {
+export function createApp({
+  config,
+  store,
+  fetchImpl = fetch,
+  astrology,
+  llm,
+  runtime = null,
+  refreshProviders = null,
+}) {
   const app = express();
   app.disable("x-powered-by");
   app.use(createCorsMiddleware(config.corsOrigins));
   app.use(express.json({ limit: "200kb" }));
 
+  const getAstrology = () => runtime?.astrology ?? astrology;
+  const getLlm = () => runtime?.llm ?? llm;
+
   app.get("/health", (_req, res) => {
+    const a = getAstrology();
+    const l = getLlm();
     res.json({
       ok: true,
       service: config.serviceName,
-      astrology: astrology?.name || "none",
-      llm: llm?.name || "none",
+      astrology: a?.name || "none",
+      llm: l?.name || "none",
     });
   });
 
@@ -202,98 +226,167 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
     }),
   );
 
-  if (astrology) {
-    app.post(
-      "/v1/charts/kundli",
-      asyncRoute(async (req, res) => {
-        const user = await requireApprovedUser(req, config, store);
-        const birth = await resolveBirth(req.body, user, store);
-        const result = await astrology.getKundli(birth);
-        await recordUsageSafe(store, {
-          userId: user.id,
-          eventType: "chart_kundli",
-        });
-        res.json(result);
-      }),
-    );
+  app.get(
+    "/v1/admin/settings",
+    asyncRoute(async (req, res) => {
+      await requireAdmin(req, config, store);
+      if (!store.available) throw new AppError(503, "database_unavailable");
+      const settingsMap = await store.getAppSettings();
+      res.json(publicSettingsView(config, settingsMap));
+    }),
+  );
 
-    app.post(
-      "/v1/charts/dosha",
-      asyncRoute(async (req, res) => {
-        const user = await requireApprovedUser(req, config, store);
-        const birth = await resolveBirth(req.body, user, store);
-        const result = await astrology.getDosha(birth);
-        await recordUsageSafe(store, {
-          userId: user.id,
-          eventType: "chart_dosha",
-        });
-        res.json(result);
-      }),
-    );
+  app.put(
+    "/v1/admin/settings",
+    asyncRoute(async (req, res) => {
+      const admin = await requireSuperAdmin(req, config, store);
+      if (!store.available) throw new AppError(503, "database_unavailable");
+      const updates = sanitizeSettingsInput(req.body || {});
+      const settingsMap = await store.setAppSettings(updates, admin.id);
+      if (typeof refreshProviders === "function") await refreshProviders();
+      res.json(publicSettingsView(config, settingsMap));
+    }),
+  );
 
-    app.post(
-      "/v1/match",
-      asyncRoute(async (req, res) => {
-        const user = await requireApprovedUser(req, config, store);
-        const a = await resolveBirth(
-          { clientId: req.body?.boyClientId, ...(req.body?.boy || {}) },
-          user,
-          store,
-        );
-        const b = await resolveBirth(
-          { clientId: req.body?.girlClientId, ...(req.body?.girl || {}) },
-          user,
-          store,
-        );
-        const result = await astrology.getMatch(a, b);
-        await recordUsageSafe(store, {
-          userId: user.id,
-          eventType: "match",
-        });
-        res.json(result);
-      }),
-    );
+  app.post(
+    "/v1/admin/settings/test-astrology",
+    asyncRoute(async (req, res) => {
+      await requireSuperAdmin(req, config, store);
+      const provider = getAstrology();
+      if (!provider?.getPanchang) throw new AppError(503, "astrology_unavailable");
+      const result = await provider.getPanchang({
+        date: new Date().toISOString().slice(0, 10),
+        lat: 19.076,
+        lng: 72.8777,
+        tz: "+05:30",
+      });
+      res.json({ ok: true, provider: provider.name, sample: result });
+    }),
+  );
 
-    app.get(
-      "/v1/panchang",
-      asyncRoute(async (req, res) => {
-        const user = await requireApprovedUser(req, config, store);
-        const result = await astrology.getPanchang({
-          date: req.query.date,
-          lat: Number(req.query.lat),
-          lng: Number(req.query.lng),
-          tz: req.query.tz || "+05:30",
-        });
-        await recordUsageSafe(store, {
-          userId: user.id,
-          eventType: "panchang",
-        });
-        res.json(result);
-      }),
-    );
-  }
+  app.post(
+    "/v1/admin/settings/test-llm",
+    asyncRoute(async (req, res) => {
+      await requireSuperAdmin(req, config, store);
+      const provider = getLlm();
+      if (!provider?.chatWithTools) throw new AppError(503, "llm_unavailable");
+      const result = await provider.chatWithTools({
+        user: { id: 0, email: "settings-test@local", name: "Settings", role: "superadmin" },
+        messages: [{ role: "user", content: "Reply with the single word OK." }],
+        language: "en",
+        astrology: getAstrology(),
+        store,
+      });
+      res.json({ ok: true, provider: provider.name, reply: result });
+    }),
+  );
 
-  if (llm) {
-    app.post(
-      "/v1/agent/chat",
-      asyncRoute(async (req, res) => {
-        const user = await requireApprovedUser(req, config, store);
-        const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
-        const result = await llm.chatWithTools({
-          user,
-          messages,
-          language: req.body?.language || "en",
-          astrology,
-          store,
-        });
-        await recordUsageSafe(store, {
-          userId: user.id,
-          eventType: "agent_chat",
-        });
-        res.json(result);
-      }),
-    );
-  }
+  app.post(
+    "/v1/charts/kundli",
+    asyncRoute(async (req, res) => {
+      const user = await requireApprovedUser(req, config, store);
+      const provider = getAstrology();
+      if (!provider) throw new AppError(503, "astrology_unavailable");
+      const birth = await resolveBirth(req.body, user, store);
+      const result = await provider.getKundli(birth);
+      await recordUsageSafe(store, {
+        userId: user.id,
+        eventType: "chart_kundli",
+      });
+      res.json(result);
+    }),
+  );
+
+  app.post(
+    "/v1/charts/dosha",
+    asyncRoute(async (req, res) => {
+      const user = await requireApprovedUser(req, config, store);
+      const provider = getAstrology();
+      if (!provider) throw new AppError(503, "astrology_unavailable");
+      const birth = await resolveBirth(req.body, user, store);
+      const result = await provider.getDosha(birth);
+      await recordUsageSafe(store, {
+        userId: user.id,
+        eventType: "chart_dosha",
+      });
+      res.json(result);
+    }),
+  );
+
+  app.post(
+    "/v1/match",
+    asyncRoute(async (req, res) => {
+      const user = await requireApprovedUser(req, config, store);
+      const provider = getAstrology();
+      if (!provider) throw new AppError(503, "astrology_unavailable");
+      const a = await resolveBirth(
+        { clientId: req.body?.boyClientId, ...(req.body?.boy || {}) },
+        user,
+        store,
+      );
+      const b = await resolveBirth(
+        { clientId: req.body?.girlClientId, ...(req.body?.girl || {}) },
+        user,
+        store,
+      );
+      const result = await provider.getMatch(a, b);
+      await recordUsageSafe(store, {
+        userId: user.id,
+        eventType: "match",
+      });
+      res.json(result);
+    }),
+  );
+
+  app.get(
+    "/v1/panchang",
+    asyncRoute(async (req, res) => {
+      const user = await requireApprovedUser(req, config, store);
+      const provider = getAstrology();
+      if (!provider) throw new AppError(503, "astrology_unavailable");
+      const result = await provider.getPanchang({
+        date: req.query.date,
+        lat: Number(req.query.lat),
+        lng: Number(req.query.lng),
+        tz: req.query.tz || "+05:30",
+      });
+      await recordUsageSafe(store, {
+        userId: user.id,
+        eventType: "panchang",
+      });
+      res.json(result);
+    }),
+  );
+
+  app.post(
+    "/v1/agent/chat",
+    asyncRoute(async (req, res) => {
+      const user = await requireApprovedUser(req, config, store);
+      const provider = getLlm();
+      if (!provider) throw new AppError(503, "llm_unavailable");
+      const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+      const clientId = req.body?.clientId ? Number(req.body.clientId) : null;
+      let clientContext = null;
+      if (clientId) {
+        const clients = await store.listClients(user.id);
+        clientContext = clients.find((c) => Number(c.id) === clientId) || null;
+      }
+      const result = await provider.chatWithTools({
+        user,
+        messages,
+        language: req.body?.language || "en",
+        astrology: getAstrology(),
+        store,
+        clientContext,
+      });
+      await recordUsageSafe(store, {
+        userId: user.id,
+        eventType: "agent_chat",
+        meta: clientId ? { clientId } : null,
+      });
+      res.json(result);
+    }),
+  );
 
   app.use(handleError);
   return app;

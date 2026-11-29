@@ -43,11 +43,20 @@ export const USAGE_EVENTS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS usage_events (
   KEY usage_events_type_created (event_type, created_at)
 )`;
 
+/** Runtime overrides that take precedence over Render/env defaults. */
+export const APP_SETTINGS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS app_settings (
+  setting_key VARCHAR(64) NOT NULL PRIMARY KEY,
+  setting_value TEXT NOT NULL,
+  updated_by BIGINT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+)`;
+
 export const SCHEMA_STATEMENTS = [
   USER_TABLE_SQL,
   CLIENT_TABLE_SQL,
   CALC_CACHE_TABLE_SQL,
   USAGE_EVENTS_TABLE_SQL,
+  APP_SETTINGS_TABLE_SQL,
 ];
 
 export const USER_COLUMN_MIGRATIONS = [

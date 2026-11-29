@@ -176,5 +176,26 @@ export function createMysqlStore(pool) {
         units: Number(row.units || 0),
       }));
     },
+    async getAppSettings() {
+      const [rows] = await pool.query("SELECT setting_key, setting_value FROM app_settings");
+      const map = {};
+      for (const row of rows) map[row.setting_key] = row.setting_value;
+      return map;
+    },
+    async setAppSettings(updates, updatedBy = null) {
+      for (const [key, value] of Object.entries(updates || {})) {
+        if (value == null || String(value).trim() === "") {
+          await pool.query("DELETE FROM app_settings WHERE setting_key = ?", [key]);
+        } else {
+          await pool.query(
+            `INSERT INTO app_settings (setting_key, setting_value, updated_by)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)`,
+            [key, String(value), updatedBy],
+          );
+        }
+      }
+      return this.getAppSettings();
+    },
   };
 }

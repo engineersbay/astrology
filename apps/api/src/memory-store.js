@@ -7,6 +7,7 @@ export function createMemoryStore() {
   const clients = [];
   const calcCache = new Map();
   const usageEvents = [];
+  const appSettings = new Map();
 
   function publicUser(user) {
     return {
@@ -169,6 +170,16 @@ export function createMemoryStore() {
           ? a.eventType.localeCompare(b.eventType)
           : a.email.localeCompare(b.email),
       );
+    },
+    async getAppSettings() {
+      return Object.fromEntries(appSettings.entries());
+    },
+    async setAppSettings(updates, updatedBy = null) {
+      for (const [key, value] of Object.entries(updates || {})) {
+        if (value == null || String(value).trim() === "") appSettings.delete(key);
+        else appSettings.set(key, String(value));
+      }
+      return this.getAppSettings();
     },
   };
 }

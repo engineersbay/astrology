@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isStaff, useAuth } from "./auth";
+import { getLang, LANG_OPTIONS, setLang, type Lang } from "./i18n";
+import { ModuleShell } from "./module-shell";
+import { LIVE_SCREEN_IDS, NAV, navLabel } from "./nav";
 import {
   AgentFab,
   DashboardScreen,
@@ -10,22 +13,23 @@ import {
   UsageScreen,
   UsersScreen,
 } from "./screens";
+import { SettingsScreen } from "./settings-screen";
 
-const NAV = [
-  { id: "dashboard", label: "Dashboard", group: "Main" },
-  { id: "horoscopes", label: "Horoscopes", group: "Main" },
-  { id: "panchang", label: "Panchang", group: "Main" },
-  { id: "match", label: "Match", group: "Main" },
-  { id: "users", label: "Users", group: "Admin" },
-  { id: "usage", label: "Usage", group: "Admin" },
-] as const;
-
-type ScreenId = (typeof NAV)[number]["id"];
+const LIVE_RENDERERS: Record<string, (props: { onNavigate: (id: string) => void }) => ReactNode> = {
+  dashboard: ({ onNavigate }) => <DashboardScreen onNavigate={onNavigate} />,
+  horoscopes: () => <HoroscopesScreen />,
+  panchang: () => <PanchangScreen />,
+  match: () => <MatchScreen />,
+  users: () => <UsersScreen />,
+  usage: () => <UsageScreen />,
+  settings: () => <SettingsScreen />,
+};
 
 export function App() {
   const { user, loading, logout } = useAuth();
-  const [screen, setScreen] = useState<ScreenId>("dashboard");
+  const [screen, setScreen] = useState("dashboard");
   const [navOpen, setNavOpen] = useState(false);
+  const [lang, setLangState] = useState<Lang>(() => getLang());
   const staff = isStaff(user?.role);
 
   useEffect(() => {
@@ -40,26 +44,38 @@ export function App() {
     document.body.style.overflow = navOpen ? "hidden" : "";
   }, [navOpen]);
 
-  function go(id: ScreenId) {
+  function go(id: string) {
     setScreen(id);
     setNavOpen(false);
   }
 
+  const visibleNav = useMemo(
+    () => NAV.filter((item) => !item.staffOnly || staff),
+    [staff],
+  );
+
+  const groups = useMemo(() => {
+    return visibleNav.reduce<Record<string, typeof visibleNav>>((acc, item) => {
+      (acc[item.group] ||= []).push(item);
+      return acc;
+    }, {});
+  }, [visibleNav]);
+
   if (loading) {
     return (
-      <div className="proto-shell">
-        <div className="proto-main" style={{ placeItems: "center", display: "grid", color: "#f0c14b" }}>
-          Loading…
-        </div>
+      <div className="auth-loading">
+        <div className="auth-loading-mark">Astro Office</div>
+        <p>Loading…</p>
       </div>
     );
   }
 
-  const groups = NAV.reduce<Record<string, (typeof NAV)[number][]>>((acc, item) => {
-    if ((item.id === "users" || item.id === "usage") && !staff) return acc;
-    (acc[item.group] ||= []).push(item);
-    return acc;
-  }, {});
+  if (!user) {
+    return <LoginScreen />;
+  }
+
+  const Live = LIVE_RENDERERS[screen];
+  const tabIds = ["dashboard", "horoscopes", "match", "panchang", "settings", "users", "usage"];
 
   return (
     <div className={`proto-shell ${navOpen ? "nav-open" : ""}`}>
@@ -81,30 +97,24 @@ export function App() {
           </button>
         </div>
         <div id="screen-nav">
-          {user ? (
-            Object.entries(groups).map(([group, items]) => (
-              <div key={group}>
-                <div className="nav-group-title">{group}</div>
-                {items.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`nav-item ${screen === item.id ? "active" : ""}`}
-                    onClick={() => go(item.id)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            ))
-          ) : (
-            <>
-              <div className="nav-group-title">Session</div>
-              <button type="button" className="nav-item active">
-                Sign in
-              </button>
-            </>
-          )}
+          {Object.entries(groups).map(([group, items]) => (
+            <div key={group}>
+              <div className="nav-group-title">{group}</div>
+              {items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`nav-item ${screen === item.id ? "active" : ""}`}
+                  onClick={() => go(item.id)}
+                >
+                  {item.label}
+                  {!LIVE_SCREEN_IDS.has(item.id) && item.id !== "settings" ? (
+                    <span className="nav-mock-dot" title="Preview (mock)" />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ))}
         </div>
       </aside>
 
@@ -121,51 +131,75 @@ export function App() {
               ☰
             </button>
             <div className="topbar-titles">
-              <strong>{user ? NAV.find((n) => n.id === screen)?.label || screen : "Sign in"}</strong>
+              <strong>{navLabel(screen)}</strong>
             </div>
           </div>
-          {user ? <span className="badge-mock">{user.name || user.email}</span> : null}
+          <div className="topbar-right" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
+              Lang
+              <select
+                value={lang}
+                onChange={(e) => {
+                  const next = e.target.value as Lang;
+                  setLang(next);
+                  setLangState(next);
+                }}
+              >
+                {LANG_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="badge-mock">{user.name || user.email}</span>
+          </div>
         </div>
 
         <div className="frame-wrap">
           <div className="app-frame">
-            {!user ? (
-              <LoginScreen />
-            ) : (
-              <div className="app-chrome">
-                <div className="app-toolbar">
-                  <div className="brand-mini">Astro Office</div>
-                  <button type="button" className="tool-btn" title="Dashboard" onClick={() => go("dashboard")}>
-                    ⌂
+            <div className="app-chrome">
+              <div className="app-toolbar">
+                <div className="brand-mini">Astro Office</div>
+                <button type="button" className="tool-btn" title="Dashboard" onClick={() => go("dashboard")}>
+                  ⌂
+                </button>
+                <button type="button" className="tool-btn" title="Horoscopes" onClick={() => go("horoscopes")}>
+                  ✦
+                </button>
+                <button type="button" className="tool-btn" title="Match" onClick={() => go("match")}>
+                  ♡
+                </button>
+                <button type="button" className="tool-btn" title="Panchang" onClick={() => go("panchang")}>
+                  ☀
+                </button>
+                {staff ? (
+                  <button type="button" className="tool-btn" title="Settings" onClick={() => go("settings")}>
+                    ⚙
                   </button>
-                  <button type="button" className="tool-btn" title="Horoscopes" onClick={() => go("horoscopes")}>
-                    ✦
-                  </button>
-                  <div style={{ flex: 1 }} />
-                  <button type="button" className="btn" onClick={logout}>
-                    Sign out
-                  </button>
-                </div>
-                <div className="app-tabs">
-                  {NAV.filter((n) => (n.id !== "users" && n.id !== "usage") || staff).map((n) => (
+                ) : null}
+                <div style={{ flex: 1 }} />
+                <button type="button" className="btn" onClick={logout}>
+                  Sign out
+                </button>
+              </div>
+              <div className="app-tabs">
+                {visibleNav
+                  .filter((n) => tabIds.includes(n.id))
+                  .map((n) => (
                     <button key={n.id} type="button" className={screen === n.id ? "active" : ""} onClick={() => go(n.id)}>
                       {n.label}
                     </button>
                   ))}
-                </div>
-                {screen === "dashboard" ? <DashboardScreen onNavigate={(id) => go(id as ScreenId)} /> : null}
-                {screen === "horoscopes" ? <HoroscopesScreen /> : null}
-                {screen === "panchang" ? <PanchangScreen /> : null}
-                {screen === "match" ? <MatchScreen /> : null}
-                {screen === "users" ? <UsersScreen /> : null}
-                {screen === "usage" ? <UsageScreen /> : null}
-                <div className="app-status">
-                  <span>{user.email}</span>
-                  <span>{user.role}</span>
-                </div>
-                <AgentFab />
               </div>
-            )}
+              {Live ? <Live onNavigate={go} /> : <ModuleShell screenId={screen} />}
+              <div className="app-status">
+                <span>{user.email}</span>
+                <span>{user.role}</span>
+                <span>{LIVE_SCREEN_IDS.has(screen) || screen === "settings" ? "Live" : "Preview (mock)"}</span>
+              </div>
+              <AgentFab />
+            </div>
           </div>
         </div>
       </div>

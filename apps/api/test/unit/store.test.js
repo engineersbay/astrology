@@ -73,6 +73,8 @@ test("unavailable store rejects every operation", async () => {
     "touchGoogleSub",
     "listUsers",
     "setUserStatus",
+    "getAppSettings",
+    "setAppSettings",
     "listClients",
     "createClient",
     "recordUsage",
@@ -91,6 +93,7 @@ test("mysql store runs schema SQL and maps rows", async () => {
     [[]], // clients table
     [[]], // calc_cache table
     [[]], // usage_events table
+    [[]], // app_settings table
     ...Array.from({ length: 2 }, () => existingCol), // user columns
     ...Array.from({ length: 5 }, () => existingCol), // client columns
     [{ affectedRows: 1 }],
@@ -140,6 +143,10 @@ test("mysql store runs schema SQL and maps rows", async () => {
     [{ affectedRows: 1 }],
     [[{ payload_json: '{"ok":true}' }]],
     [[{ payload_json: "{not-json" }]],
+    [[{ setting_key: "ASTROLOGY_PROVIDER", setting_value: "mock" }]],
+    [{ affectedRows: 1 }],
+    [{ affectedRows: 1 }],
+    [[{ setting_key: "PROKERALA_CLIENT_ID", setting_value: "x" }]],
   ]);
   const store = createMysqlStore(pool);
   await store.migrate();
@@ -148,11 +155,12 @@ test("mysql store runs schema SQL and maps rows", async () => {
   assert.match(pool.calls[1].sql, /CREATE TABLE IF NOT EXISTS clients/);
   assert.match(pool.calls[2].sql, /CREATE TABLE IF NOT EXISTS calc_cache/);
   assert.match(pool.calls[3].sql, /CREATE TABLE IF NOT EXISTS usage_events/);
+  assert.match(pool.calls[4].sql, /CREATE TABLE IF NOT EXISTS app_settings/);
 
   const user = await store.ensureUser({ email: " A@Example.com ", name: "Asha" });
   assert.equal(user.email, "a@example.com");
   assert.equal(user.googleSub, null);
-  assert.match(pool.calls[11].sql, /ON DUPLICATE KEY UPDATE/);
+  assert.match(pool.calls[12].sql, /ON DUPLICATE KEY UPDATE/);
 
   assert.equal(await store.findUserByEmail("missing@example.com"), null);
   assert.equal((await store.findUserById(3)).googleSub, "sub");
@@ -173,6 +181,10 @@ test("mysql store runs schema SQL and maps rows", async () => {
   await store.setCalc("k1", "mock", { ok: true });
   assert.deepEqual(await store.getCalc("k1"), { ok: true });
   assert.equal(await store.getCalc("bad"), null);
+
+  assert.deepEqual(await store.getAppSettings(), { ASTROLOGY_PROVIDER: "mock" });
+  const afterSet = await store.setAppSettings({ PROKERALA_CLIENT_ID: "x", ASTROLOGY_PROVIDER: "" }, 3);
+  assert.deepEqual(afterSet, { PROKERALA_CLIENT_ID: "x" });
 
   await store.close();
   assert.equal(pool.calls.at(-1).end, true);

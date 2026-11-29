@@ -19,8 +19,9 @@ async function prepareStore(config, store) {
 }
 
 if (isDirectRun(import.meta.url)) {
-  const { app, config, store } = buildServer();
+  const { app, config, store, refreshProviders } = buildServer();
   prepareStore(config, store)
+    .then(() => refreshProviders())
     .then(() => listen(app, config.port))
     .then((server) => {
       const address = server.address();

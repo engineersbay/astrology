@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Astro Office Web — Project Cost & Timeline</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #1a1410;
+        --maroon: #7a1f2b;
+        --gold: #f0c14b;
+        --sand: #f3e6c8;
+        --line: #d4c4a8;
+        --paper: #fffdf8;
+        --muted: #7a6a58;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Source Sans 3", system-ui, sans-serif;
+        color: var(--ink);
+        background: #f7f0e4;
+        line-height: 1.55;
+      }
+      .wrap {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 36px 20px 72px;
+      }
+      h1 {
+        font-family: "Cormorant Garamond", Georgia, serif;
+        color: var(--maroon);
+        font-size: 2.2rem;
+        margin: 0 0 6px;
+      }
+      .meta {
+        color: var(--muted);
+        margin-bottom: 22px;
+      }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 18px;
+        border-bottom: 2px solid var(--line);
+        flex-wrap: wrap;
+      }
+      .tabs button {
+        border: 0;
+        background: transparent;
+        padding: 12px 18px;
+        font: inherit;
+        font-weight: 700;
+        color: var(--muted);
+        cursor: pointer;
+        border-radius: 10px 10px 0 0;
+      }
+      .tabs button.active {
+        background: var(--maroon);
+        color: var(--gold);
+      }
+      .panel {
+        display: none;
+      }
+      .panel.active {
+        display: block;
+      }
+      .hero {
+        background: linear-gradient(135deg, #5c1520, #7a1f2b 60%, #3d1a14);
+        color: #fff8e8;
+        border-radius: 16px;
+        padding: 28px 26px;
+        margin-bottom: 16px;
+      }
+      .hero h2 {
+        font-family: "Cormorant Garamond", Georgia, serif;
+        color: var(--gold);
+        margin: 0 0 18px;
+        font-size: 1.45rem;
+      }
+      .big-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .big-box {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(240, 193, 75, 0.35);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .big-box .label {
+        font-size: 0.85rem;
+        opacity: 0.85;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .big-box .value {
+        font-family: "Cormorant Garamond", Georgia, serif;
+        font-size: 2.2rem;
+        font-weight: 700;
+        color: var(--gold);
+        margin-top: 4px;
+        line-height: 1.1;
+      }
+      .big-box .hint {
+        font-size: 0.9rem;
+        opacity: 0.85;
+        margin-top: 6px;
+      }
+      .card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-bottom: 14px;
+      }
+      .card h3 {
+        font-family: "Cormorant Garamond", Georgia, serif;
+        color: var(--maroon);
+        margin: 0 0 10px;
+        font-size: 1.35rem;
+      }
+      .card ul {
+        margin: 0;
+        padding-left: 1.2em;
+      }
+      .card li {
+        margin: 6px 0;
+      }
+      .simple-note {
+        background: #fff;
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--line);
+        padding: 8px 10px;
+        text-align: left;
+      }
+      th {
+        background: var(--sand);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+      a {
+        color: var(--maroon);
+      }
+      .big-grid.three {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+      @media (max-width: 640px) {
+        .big-grid {
+          grid-template-columns: 1fr;
+        }
+        .big-grid.three {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media print {
+        .no-print {
+          display: none !important;
+        }
+        .panel {
+          display: block !important;
+          break-inside: avoid;
+        }
+        .panel + .panel {
+          margin-top: 28px;
+        }
+        .tabs {
+          display: none;
+        }
+        .hero {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p class="no-print meta">
+        <a href="../presentation/index.html">← Back to product demo</a>
+        ·
+        <button onclick="window.print()" style="font: inherit; cursor: pointer">Print</button>
+      </p>
+
+      <h1>Astro Office Web</h1>
+      <p class="meta">Project cost &amp; delivery — simple numbers for decision making</p>
+
+      <div class="tabs no-print" role="tablist">
+        <button type="button" class="active" data-tab="simple" role="tab">At a glance</button>
+        <button type="button" data-tab="detail" role="tab">Detailed breakdown</button>
+        <button type="button" data-tab="maintain" role="tab">Monthly maintenance</button>
+      </div>
+
+      <!-- SIMPLE TAB -->
+      <div class="panel active" id="tab-simple">
+        <div class="hero">
+          <h2>Fixed proposal</h2>
+          <div class="big-grid">
+            <div class="big-box">
+              <div class="label">Fixed project price</div>
+              <div class="value">₹4 Lakh</div>
+              <div class="hint">One price · team included for delivery</div>
+            </div>
+            <div class="big-box">
+              <div class="label">Delivery time</div>
+              <div class="value">1 Month</div>
+              <div class="hint">About 30 days from start date</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Team included in this price</h3>
+          <ul>
+            <li><strong>Architect</strong> — plans the system, APIs, and IIS setup</li>
+            <li><strong>Developer</strong> — builds the web application</li>
+            <li><strong>Tester</strong> — checks features and reports before handoff</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>What you get</h3>
+          <ul>
+            <li>Web application like Astro-Office (kundli, dosha, match-making, panchang, muhurt, reports, and related modules)</li>
+            <li>Works on your <strong>local computer / office server (IIS)</strong></li>
+            <li>Login, client records, charts, and printable reports</li>
+            <li>Connected to astrology calculation APIs</li>
+            <li>Demo walkthrough and handoff at the end of the month</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Payment suggestion (simple)</h3>
+          <ul>
+            <li><strong>50% advance</strong> — ₹2,00,000 to start</li>
+            <li><strong>50% on delivery</strong> — ₹2,00,000 when the app is live on your IIS</li>
+          </ul>
+        </div>
+
+        <p class="simple-note">
+          Extra work after the first month (if needed) is discussed separately. Normal delivery:
+          <strong>1 month at ₹4 Lakh</strong>. After go-live, see <strong>Monthly maintenance</strong>
+          (recommended <strong>₹25,000 / month</strong> — API + architect + developer + tester support).
+        </p>
+      </div>
+
+      <!-- DETAIL TAB -->
+      <div class="panel" id="tab-detail">
+        <div class="card">
+          <h3>How the fixed price is built</h3>
+          <p class="muted" style="margin-top: 0">
+            Fixed client price is <strong>₹4 Lakh</strong>. Below is the working estimate with
+            <strong>Architect + Developer + Tester</strong>, plus tools, API, and buffer.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Role / item</th>
+                <th>Effort</th>
+                <th>Rate (mid)</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Architect</strong></td>
+                <td>6 days</td>
+                <td>₹12,000 / day</td>
+                <td>₹72,000</td>
+              </tr>
+              <tr>
+                <td><strong>Developer</strong></td>
+                <td>20 days</td>
+                <td>₹7,000 / day</td>
+                <td>₹1,40,000</td>
+              </tr>
+              <tr>
+                <td><strong>Tester</strong></td>
+                <td>12 days</td>
+                <td>₹5,000 / day</td>
+                <td>₹60,000</td>
+              </tr>
+              <tr>
+                <td>Dev tools &amp; software (1 month)</td>
+                <td>—</td>
+                <td>—</td>
+                <td>₹16,600</td>
+              </tr>
+              <tr>
+                <td>Astrology API (1 month)</td>
+                <td>—</td>
+                <td>—</td>
+                <td>₹5,000</td>
+              </tr>
+              <tr>
+                <td colspan="3">Team + tools + API subtotal</td>
+                <td>₹2,93,600</td>
+              </tr>
+              <tr>
+                <td colspan="3">Buffer / contingency (~20%)</td>
+                <td>≈ ₹59,000</td>
+              </tr>
+              <tr>
+                <td colspan="3"><strong>Working estimate (mid)</strong></td>
+                <td><strong>≈ ₹3.5 Lakh</strong></td>
+              </tr>
+              <tr>
+                <td colspan="3"><strong>Fixed price quoted to client</strong></td>
+                <td><strong>₹4 Lakh</strong></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="muted">
+            Architect: system design, API choice, IIS approach. Developer: build screens &amp; APIs. Tester: test cases,
+            bug checks, go-live sign-off. Fixed quote is rounded up for one clear client number.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>Who does what in the month</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Week</th>
+                <th>Architect</th>
+                <th>Developer</th>
+                <th>Tester</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Week 1</td>
+                <td>Architecture, API &amp; IIS plan</td>
+                <td>Login, clients, kundli core</td>
+                <td>Test plan &amp; smoke setup</td>
+              </tr>
+              <tr>
+                <td>Week 2</td>
+                <td>Review integrations</td>
+                <td>Match, panchang, reports</td>
+                <td>Feature testing starts</td>
+              </tr>
+              <tr>
+                <td>Week 3</td>
+                <td>Check module coverage</td>
+                <td>Worksheets &amp; utilities</td>
+                <td>Full regression rounds</td>
+              </tr>
+              <tr>
+                <td>Week 4</td>
+                <td>Handoff &amp; deploy review</td>
+                <td>K.P., polish, fixes</td>
+                <td>Final UAT &amp; sign-off</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Rate reference (optional)</h3>
+          <p class="muted" style="margin-top: 0">Only if someone asks how bands were calculated.</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Band</th>
+                <th>Team month estimate</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Low</td>
+                <td>≈ ₹2.5 Lakh</td>
+              </tr>
+              <tr>
+                <td>Mid</td>
+                <td>≈ ₹3.5 Lakh</td>
+              </tr>
+              <tr>
+                <td>High</td>
+                <td>≈ ₹5 Lakh</td>
+              </tr>
+              <tr>
+                <td><strong>Fixed quote</strong></td>
+                <td><strong>₹4 Lakh · 1 month</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>If it needs a second month</h3>
+          <p style="margin: 0">
+            Only if API gaps or very deep K.P. work remain: roughly <strong>+₹1.5 – 2.5 Lakh</strong> extra for the same
+            three roles (to be agreed in writing). Default promise stays <strong>1 month / ₹4 Lakh</strong>.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>Tech &amp; hosting (short)</h3>
+          <ul>
+            <li>Frontend: React + TypeScript</li>
+            <li>Backend: Node.js</li>
+            <li>Host: Local Windows IIS (office / LAN)</li>
+            <li>Calculations: third-party astrology APIs</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- MAINTENANCE TAB -->
+      <div class="panel" id="tab-maintain">
+        <div class="hero">
+          <h2>After go-live · monthly cost</h2>
+          <div class="big-grid">
+            <div class="big-box">
+              <div class="label">Recommended plan</div>
+              <div class="value">₹25,000</div>
+              <div class="hint">Per month · fixed</div>
+            </div>
+            <div class="big-box">
+              <div class="label">What it covers</div>
+              <div class="value" style="font-size: 1.25rem; margin-top: 10px">API + full team</div>
+              <div class="hint">Third-party API + Architect + Developer + Tester</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Simple split (recommended ₹25,000 / month)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Part</th>
+                <th>Monthly</th>
+                <th>In plain words</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Third-party astrology API</td>
+                <td><strong>₹5,000</strong></td>
+                <td>Charges to run kundli, panchang, match-making calculations</td>
+              </tr>
+              <tr>
+                <td><strong>Architect</strong> support</td>
+                <td><strong>₹5,000</strong></td>
+                <td>Advice on structure, API limits, safe changes (~2–3 hrs)</td>
+              </tr>
+              <tr>
+                <td><strong>Developer</strong> support</td>
+                <td><strong>₹10,000</strong></td>
+                <td>Bug fixes, small changes, IIS help (~8–10 hrs)</td>
+              </tr>
+              <tr>
+                <td><strong>Tester</strong> support</td>
+                <td><strong>₹5,000</strong></td>
+                <td>Monthly smoke / regression check after fixes (~4–5 hrs)</td>
+              </tr>
+              <tr>
+                <td><strong>Total maintenance</strong></td>
+                <td><strong>₹25,000</strong></td>
+                <td>One fixed monthly amount after delivery</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>What monthly team support includes</h3>
+          <ul>
+            <li><strong>Architect:</strong> review bigger change requests, keep IIS/API design safe</li>
+            <li><strong>Developer:</strong> fix bugs, small updates, server help</li>
+            <li><strong>Tester:</strong> re-check main flows (login, kundli, match, print) after fixes</li>
+            <li>Remote / call support for day-to-day issues</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>What is <em>not</em> included in ₹25,000</h3>
+          <ul>
+            <li>Big new modules (separate mini-project)</li>
+            <li>Major redesign of screens</li>
+            <li>Extra API usage far above normal office volume (discussed if it happens)</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Other monthly options (if asked)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Plan</th>
+                <th>Monthly</th>
+                <th>Best for</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>API only</td>
+                <td>₹3,000 – ₹8,000</td>
+                <td>You handle support yourself; only pay calculation APIs</td>
+              </tr>
+              <tr>
+                <td>Dev + API (no architect/tester)</td>
+                <td>₹15,000</td>
+                <td>Light support only</td>
+              </tr>
+              <tr>
+                <td><strong>Standard (recommended)</strong></td>
+                <td><strong>₹25,000</strong></td>
+                <td>API + Architect + Developer + Tester</td>
+              </tr>
+              <tr>
+                <td>Priority support</td>
+                <td>₹40,000</td>
+                <td>Faster response + more hours + small feature tweaks</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="simple-note">
+          <strong>Build cost</strong> = ₹4 Lakh one-time (1 month, full team). <strong>Then</strong> = ₹25,000 every
+          month for API + Architect + Developer + Tester (recommended). You can stop team support anytime; API fee
+          continues only while the app needs online calculations.
+        </p>
+      </div>
+    </div>
+
+    <script>
+      document.querySelectorAll(".tabs button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        });
+      });
+    </script>
+  </body>
+</html>

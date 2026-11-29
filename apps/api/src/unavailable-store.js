@@ -22,5 +22,7 @@ export function createUnavailableStore() {
     setCalc: fail,
     recordUsage: fail,
     summarizeUsage: fail,
+    getAppSettings: fail,
+    setAppSettings: fail,
   };
 }

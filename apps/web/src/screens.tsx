@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, googleClientId, hasApi, setToken, type ApiError, type Client, type User } from "./api";
 import { isStaff, useAuth } from "./auth";
+import { DASHBOARD_GROUPS, LIVE_SCREEN_IDS } from "./nav";
 
 function authMessage(code?: string) {
   if (code === "pending_approval") return "Your Google account is awaiting admin approval.";
@@ -68,40 +69,55 @@ export function LoginScreen() {
   }, [enterSession, googleReady, setAuthError]);
 
   return (
-    <div className="login-screen screen-enter">
-      <div className="login-hero">
-        <h1>Astro Office</h1>
-        <p>Vedic astrology workspace for professionals — clients, charts, match, and daily panchang.</p>
+    <div className="auth-gate">
+      <div className="auth-sky" aria-hidden="true">
+        <span className="auth-orb auth-orb-a" />
+        <span className="auth-orb auth-orb-b" />
+        <span className="auth-orb auth-orb-c" />
+        <span className="auth-stars" />
       </div>
-      <div className="login-card">
-        <h2>Sign in</h2>
-        <p className="login-hint">Continue with Google. New accounts require admin approval.</p>
-        {googleReady ? (
-          <div>
-            <div className="google-slot" ref={slotRef} />
-            {authError ? <p className="error">{authError}</p> : null}
-          </div>
-        ) : (
-          <p className="error">Sign-in is not configured. Contact support.</p>
-        )}
-      </div>
+
+      <header className="auth-top">
+        <div className="auth-wordmark">
+          <span className="auth-wordmark-title">Astro Office</span>
+          <span className="auth-wordmark-sub">Engineers Bay</span>
+        </div>
+      </header>
+
+      <main className="auth-main">
+        <section className="auth-brand">
+          <p className="auth-kicker">Vedic workspace</p>
+          <h1 className="auth-title">Astro Office</h1>
+          <p className="auth-lead">
+            Clients, kundli, match, and panchang — built for professional astrologers.
+          </p>
+          <ul className="auth-points">
+            <li>Live chart & match calculations</li>
+            <li>Panchang and agent assistance</li>
+            <li>Secure Google sign-in</li>
+          </ul>
+        </section>
+
+        <section className="auth-panel" aria-label="Sign in">
+          <h2>Sign in</h2>
+          <p className="auth-panel-copy">Use your Google account to continue. New accounts need admin approval.</p>
+          {googleReady ? (
+            <div className="auth-google">
+              <div className="google-slot" ref={slotRef} />
+              {authError ? <p className="error">{authError}</p> : null}
+            </div>
+          ) : (
+            <p className="error">Sign-in is not configured. Contact support.</p>
+          )}
+        </section>
+      </main>
     </div>
   );
 }
 
 export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => void }) {
   const { user, clients } = useAuth();
-  const cards = [
-    ["horoscopes", "Horoscopes", "Save clients and run kundli / dosha"],
-    ["panchang", "Panchang", "Daily tithi and nakshatra"],
-    ["match", "Match", "Ashtakoot compatibility"],
-    ...(isStaff(user?.role)
-      ? [
-          ["users", "Users", "Approve pending Google accounts"],
-          ["usage", "Usage", "Per-user metering for future billing"],
-        ]
-      : []),
-  ] as const;
+  const staff = isStaff(user?.role);
 
   return (
     <div className="app-body screen-enter">
@@ -110,9 +126,20 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
           <div className="panel-title">
             <h2>Welcome, {user?.name}</h2>
           </div>
-          <p className="muted">Clients: {clients.length}</p>
+          <p className="muted">Clients: {clients.length}. Live modules run Prokerala/Azure; others open as Preview (mock).</p>
           <div className="agent-grid" style={{ marginTop: 12 }}>
-            {cards.map(([id, title, desc]) => (
+            {[
+              ["horoscopes", "Kundli Agent", "Open birth chart, planets & dosha"],
+              ["match", "Match Agent", "Guna Milan score"],
+              ["panchang", "Panchang Agent", "Tithi, nakshatra, rahukaal"],
+              ...(staff
+                ? [
+                    ["settings", "Settings", "Docs + provider overrides"],
+                    ["users", "Users", "Approve Google accounts"],
+                    ["usage", "Usage", "INR metering"],
+                  ]
+                : []),
+            ].map(([id, title, desc]) => (
               <button key={id} className="agent-card" type="button" onClick={() => onNavigate(id)}>
                 <div className="agent-icon">{title[0]}</div>
                 <div>
@@ -123,6 +150,21 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
             ))}
           </div>
         </div>
+        {Object.entries(DASHBOARD_GROUPS).map(([group, items]) => (
+          <div className="panel" key={group} style={{ marginTop: 12 }}>
+            <div className="panel-title">
+              <h2>{group}</h2>
+            </div>
+            <div className="module-grid">
+              {items.map((item) => (
+                <button key={item.id} type="button" className="module-tile" onClick={() => onNavigate(item.screen)}>
+                  <strong>{item.label}</strong>
+                  <span className="muted">{LIVE_SCREEN_IDS.has(item.screen) ? "Live" : "Preview (mock)"}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -172,7 +214,7 @@ export function HoroscopesScreen() {
         method: "POST",
         body: { clientId: selected.id },
       });
-      setResult(JSON.stringify(body, null, 2));
+      setResult(formatChartReport(kind, selected, body));
     } catch (err) {
       setError((err as ApiError).code || "chart_failed");
     } finally {
@@ -193,8 +235,24 @@ export function HoroscopesScreen() {
               <input name="name" required defaultValue={selected?.name || ""} />
             </div>
             <div className="field">
+              <label>Gender</label>
+              <select name="gender" defaultValue="unspecified">
+                <option value="unspecified">Unspecified</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div className="field">
               <label>Place</label>
               <input name="place" defaultValue={selected?.place || ""} />
+            </div>
+            <div className="field">
+              <label>Chart style</label>
+              <select name="chartStyle" defaultValue="north">
+                <option value="north">North Indian</option>
+                <option value="south">South Indian</option>
+                <option value="east">East Indian</option>
+              </select>
             </div>
             <div className="field">
               <label>DOB</label>
@@ -215,6 +273,26 @@ export function HoroscopesScreen() {
             <div className="field">
               <label>Timezone</label>
               <input name="tz" defaultValue={selected?.tz || "+05:30"} />
+            </div>
+            <div className="field">
+              <label>Ayanamsa</label>
+              <select name="ayanamsa" defaultValue="lahiri">
+                <option value="lahiri">Lahiri</option>
+                <option value="raman">Raman</option>
+                <option value="kp">KP</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>Father</label>
+              <input name="father" placeholder="Optional" />
+            </div>
+            <div className="field">
+              <label>Mother</label>
+              <input name="mother" placeholder="Optional" />
+            </div>
+            <div className="field">
+              <label>Group</label>
+              <input name="group" placeholder="e.g. Family / VIP" />
             </div>
             <div className="field span-2">
               <label>Notes</label>
@@ -623,10 +701,43 @@ export function UsageScreen() {
   );
 }
 
+function formatChartReport(kind: string, client: Client, body: Record<string, unknown>) {
+  const lines = [
+    `${kind.toUpperCase()} · ${client.name}`,
+    `Place: ${client.place || "—"} · DOB ${client.dob || "—"} · TOB ${client.tob || "—"}`,
+    "",
+  ];
+  if (kind === "kundli") {
+    const planets = (body.planets as { name?: string; sign?: string; degree?: string | number }[]) || [];
+    if (planets.length) {
+      lines.push("Planets");
+      for (const p of planets.slice(0, 12)) {
+        lines.push(`  ${p.name || "?"}: ${p.sign || ""} ${p.degree ?? ""}`.trimEnd());
+      }
+      lines.push("");
+    }
+  }
+  if (kind === "dosha") {
+    const items = (body.doshas as { name?: string; present?: boolean; description?: string }[]) || [];
+    if (items.length) {
+      lines.push("Doshas");
+      for (const d of items) {
+        lines.push(`  ${d.name || "?"}: ${d.present ? "Present" : "Clear"}${d.description ? ` — ${d.description}` : ""}`);
+      }
+      lines.push("");
+    }
+  }
+  lines.push("Raw");
+  lines.push(JSON.stringify(body, null, 2));
+  return lines.join("\n");
+}
+
 export function AgentFab() {
+  const { clients } = useAuth();
   const [open, setOpen] = useState(false);
+  const [clientId, setClientId] = useState<string>("");
   const [messages, setMessages] = useState<{ role: "user" | "bot"; content: string }[]>([
-    { role: "bot", content: "Ask about kundli, dosha, match, or panchang." },
+    { role: "bot", content: "Ask about kundli, dosha, match, or panchang. Optionally scope to a client." },
   ]);
   const [q, setQ] = useState("");
 
@@ -638,7 +749,11 @@ export function AgentFab() {
     try {
       const body = await api<{ reply: string }>("/v1/agent/chat", {
         method: "POST",
-        body: { messages: [{ role: "user", content: next }], language: "en" },
+        body: {
+          messages: [{ role: "user", content: next }],
+          language: "en",
+          clientId: clientId ? Number(clientId) : undefined,
+        },
       });
       setMessages((m) => [...m, { role: "bot", content: body.reply }]);
     } catch (err) {
@@ -662,6 +777,16 @@ export function AgentFab() {
           <button type="button" onClick={() => setOpen(false)}>
             ✕
           </button>
+        </div>
+        <div style={{ padding: "8px 12px" }}>
+          <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ width: "100%" }}>
+            <option value="">No client scope</option>
+            {clients.map((c) => (
+              <option key={c.id} value={String(c.id)}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="agent-chat-body">
           {messages.map((m, i) => (
