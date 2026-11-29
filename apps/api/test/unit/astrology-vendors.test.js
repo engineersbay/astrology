@@ -72,6 +72,12 @@ test("astrologyapi adapter posts with basic auth", async () => {
   await provider.getTransit({ date: "2026-01-01", lat: 1, lng: 2, tz: "+05:30" });
   assert.ok(calls.length >= 10);
   assert.match(calls[0].init.headers.Authorization, /^Basic /);
+  assert.ok(calls.some((c) => c.url.includes("/kp_house_cusps")));
+  assert.ok(calls.some((c) => c.url.includes("/kp_house_significator")));
+  assert.ok(calls.some((c) => c.url.includes("/kp_planet_significator")));
+  assert.ok(calls.some((c) => c.url.includes("/kp_horoscope")));
+  assert.ok(!calls.some((c) => c.url.includes("/kp_cusps")));
+  assert.ok(!calls.some((c) => c.url.includes("/kp_house_significators")));
 
   const failing = createAstrologyApiProvider({
     userId: "u",

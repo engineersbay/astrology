@@ -125,8 +125,12 @@ export function createAstrologyApiProvider({
       return { provider: "astrologyapi", type: "panchang", date: day, lat, lng, tz, data };
     },
     async getAshtakvarga(birth) {
-      const data = await apiPost("/planet_ashtakvarga", birthBody(birth));
-      return { provider: "astrologyapi", type: "ashtakvarga", birth, data };
+      // Trial catalog uses planets + house chart as a bindu-style worksheet fallback.
+      const [planets, houses] = await Promise.all([
+        apiPost("/planets", birthBody(birth)),
+        apiPost("/horo_chart/D1", birthBody(birth)),
+      ]);
+      return { provider: "astrologyapi", type: "ashtakvarga", birth, data: { planets, houses } };
     },
     async getShodash(birth) {
       const data = await apiPost("/horo_chart/D9", birthBody(birth));
@@ -139,7 +143,7 @@ export function createAstrologyApiProvider({
     async getTransit({ date, lat, lng, tz }) {
       const day = date || new Date().toISOString().slice(0, 10);
       const [yy, mm, dd] = day.split("-").map(Number);
-      const data = await apiPost("/planets/tropical", {
+      const data = await apiPost("/planets", {
         day: dd,
         month: mm,
         year: yy,
@@ -165,12 +169,22 @@ export function createAstrologyApiProvider({
       return { provider: "astrologyapi", type: "kpPrashna", number, birth, data };
     },
     async getKpCusps(birth) {
-      const data = await apiPost("/kp_cusps", birthBody(birth));
+      const data = await apiPost("/kp_house_cusps", birthBody(birth));
       return { provider: "astrologyapi", type: "kpCusps", birth, data };
     },
     async getKpPredictions(birth) {
-      const data = await apiPost("/kp_house_significators", birthBody(birth));
-      return { provider: "astrologyapi", type: "kpPredictions", birth, data };
+      const bb = birthBody(birth);
+      const [houses, planets, horoscope] = await Promise.all([
+        apiPost("/kp_house_significator", bb),
+        apiPost("/kp_planet_significator", bb),
+        apiPost("/kp_horoscope", bb),
+      ]);
+      return {
+        provider: "astrologyapi",
+        type: "kpPredictions",
+        birth,
+        data: { houses, planets, horoscope },
+      };
     },
   };
 }

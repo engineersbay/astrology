@@ -973,16 +973,23 @@ table.data tr:nth-child(even) td {
   display: flex;
   gap: 4px;
   margin-bottom: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0;
+  -webkit-overflow-scrolling: touch;
 }
 
 .tabs-inline button {
   border: 1px solid var(--line);
+  border-bottom: none;
   background: #fff;
   border-radius: 8px 8px 0 0;
-  padding: 8px 12px;
+  padding: 8px 14px;
   font-weight: 600;
   color: var(--ink-soft);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tabs-inline button.active {

@@ -17,6 +17,8 @@ type Period = {
   pratyantardasha?: Period[];
 };
 
+type TabDef = { id: string; label: string; content: ReactNode };
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
@@ -26,7 +28,18 @@ function unwrapPayload(data: unknown): Record<string, unknown> | null {
   if (!root) return null;
   const nested = asRecord(root.data);
   if (nested && asRecord(nested.data)) return asRecord(nested.data);
-  if (nested && (nested.dasha_periods || nested.nakshatra_details || nested.mangal_dosha)) return nested;
+  if (
+    nested &&
+    (nested.dasha_periods ||
+      nested.nakshatra_details ||
+      nested.mangal_dosha ||
+      nested.planets ||
+      nested.houses ||
+      nested.cusps ||
+      nested.chart)
+  ) {
+    return nested;
+  }
   return root;
 }
 
@@ -63,13 +76,10 @@ function lordLabel(lord?: Named | null) {
   return lord.vedic_name ? `${lord.name} (${lord.vedic_name})` : lord.name;
 }
 
-function Section({ heading, children }: { heading: string; children: ReactNode }) {
-  return (
-    <section style={{ marginTop: 18 }}>
-      <h3 style={{ marginBottom: 8 }}>{heading}</h3>
-      {children}
-    </section>
-  );
+function titleCase(key: string) {
+  return key
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function KvTable({ rows }: { rows: [string, string][] }) {
@@ -87,8 +97,141 @@ function KvTable({ rows }: { rows: [string, string][] }) {
   );
 }
 
-function DashaReport({ payload, envelope }: { payload: Record<string, unknown>; envelope: Record<string, unknown> }) {
+function TabShell({ tabs, initial }: { tabs: TabDef[]; initial?: string }) {
+  const first = tabs[0]?.id || "";
+  const [active, setActive] = useState(initial && tabs.some((t) => t.id === initial) ? initial : first);
+  const current = tabs.find((t) => t.id === active) || tabs[0];
+  if (!tabs.length) return null;
+  return (
+    <div className="report-pane" style={{ marginTop: 10, maxHeight: "none" }}>
+      <div className="tabs-inline" role="tablist">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={tab.id === current?.id}
+            className={tab.id === current?.id ? "active" : ""}
+            onClick={() => setActive(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">{current?.content}</div>
+    </div>
+  );
+}
+
+function ArrayTable({ rows, max = 80 }: { rows: unknown[]; max?: number }) {
+  if (!rows.length) return <p className="muted">No rows.</p>;
+  const sample = asRecord(rows[0]);
+  if (!sample) {
+    return (
+      <table className="data">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, max).map((item, idx) => (
+            <tr key={idx}>
+              <td>{idx + 1}</td>
+              <td>{String(item)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+  const keys = Object.keys(sample).filter((k) => {
+    const v = sample[k];
+    return v == null || typeof v !== "object";
+  });
+  const cols = keys.length ? keys.slice(0, 8) : Object.keys(sample).slice(0, 6);
+  return (
+    <table className="data">
+      <thead>
+        <tr>
+          <th>#</th>
+          {cols.map((k) => (
+            <th key={k}>{titleCase(k)}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.slice(0, max).map((item, idx) => {
+          const row = asRecord(item) || {};
+          return (
+            <tr key={idx}>
+              <td>{idx + 1}</td>
+              {cols.map((k) => {
+                const v = row[k];
+                return (
+                  <td key={k}>
+                    {v == null
+                      ? "—"
+                      : typeof v === "object"
+                        ? JSON.stringify(v)
+                        : String(v)}
+                  </td>
+                );
+              })}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function ObjectBlock({ value }: { value: unknown }) {
+  if (Array.isArray(value)) return <ArrayTable rows={value} />;
+  const rec = asRecord(value);
+  if (!rec) return <p>{String(value ?? "—")}</p>;
+  const scalars = Object.entries(rec).filter(([, v]) => v == null || typeof v !== "object");
+  const nested = Object.entries(rec).filter(([, v]) => v && typeof v === "object");
+  return (
+    <div>
+      {scalars.length ? <KvTable rows={scalars.map(([k, v]) => [titleCase(k), String(v)])} /> : null}
+      {nested.map(([k, v]) => (
+        <div key={k} style={{ marginTop: 14 }}>
+          <p style={{ margin: "0 0 6px", fontWeight: 600 }}>{titleCase(k)}</p>
+          {Array.isArray(v) ? (
+            <ArrayTable rows={v} />
+          ) : (
+            <pre style={{ whiteSpace: "pre-wrap", margin: 0, fontSize: "0.85rem" }}>
+              {JSON.stringify(v, null, 2)}
+            </pre>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BirthTab({ envelope }: { envelope: Record<string, unknown> }) {
   const birth = asRecord(envelope.birth) || {};
+  return (
+    <KvTable
+      rows={[
+        ["Name", String(birth.name || "—")],
+        ["Date of birth", String(birth.dob || "—")],
+        ["Time of birth", String(birth.tob || "—")],
+        ["Place", String(birth.place || "—")],
+        ["Coordinates", `${birth.lat ?? "—"}, ${birth.lng ?? "—"}`],
+        ["Timezone", String(birth.tz || "—")],
+        ["Ayanamsa", String(birth.ayanamsa || "—")],
+        ["Provider", String(envelope.provider || "—")],
+        ["Type", String(envelope.type || "—")],
+      ]}
+    />
+  );
+}
+
+function DashaReport({ payload, envelope }: { payload: Record<string, unknown>; envelope: Record<string, unknown> }) {
   const nak = asRecord(payload.nakshatra_details) || {};
   const nakshatra = asRecord(nak.nakshatra) || {};
   const chandra = asRecord(nak.chandra_rasi) || {};
@@ -116,9 +259,7 @@ function DashaReport({ payload, envelope }: { payload: Record<string, unknown>; 
     .map((group) => {
       const g = asRecord(group) || {};
       const list = Array.isArray(g.yoga_list) ? g.yoga_list : [];
-      const present = list
-        .map((y) => asRecord(y) || {})
-        .filter((y) => y.has_yoga === true);
+      const present = list.map((y) => asRecord(y) || {}).filter((y) => y.has_yoga === true);
       return {
         name: String(g.name || "Yogas"),
         description: String(g.description || ""),
@@ -127,232 +268,59 @@ function DashaReport({ payload, envelope }: { payload: Record<string, unknown>; 
     })
     .filter((g) => g.yogas.length > 0);
 
-  return (
-    <div className="report-pane" style={{ marginTop: 10, maxHeight: "none" }}>
-      <Section heading="Birth details">
-        <KvTable
-          rows={[
-            ["Name", String(birth.name || "—")],
-            ["Date of birth", String(birth.dob || "—")],
-            ["Time of birth", String(birth.tob || "—")],
-            ["Place", String(birth.place || "—")],
-            ["Coordinates", `${birth.lat ?? "—"}, ${birth.lng ?? "—"}`],
-            ["Timezone", String(birth.tz || "—")],
-            ["Ayanamsa", String(birth.ayanamsa || "—")],
-            ["Provider", String(envelope.provider || "—")],
-          ]}
-        />
-      </Section>
-
-      <Section heading="Nakshatra & rasi">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th>Name</th>
-              <th>Lord</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Nakshatra</td>
-              <td>{String(nakshatra.name || "—")}</td>
-              <td>{lordLabel(asRecord(nakshatra.lord) as Named)}</td>
-              <td>Pada {String(nakshatra.pada ?? "—")}</td>
-            </tr>
-            <tr>
-              <td>Moon sign (Chandra)</td>
-              <td>{String(chandra.name || "—")}</td>
-              <td>{lordLabel(asRecord(chandra.lord) as Named)}</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <td>Sun sign (Soorya)</td>
-              <td>{String(soorya.name || "—")}</td>
-              <td>{lordLabel(asRecord(soorya.lord) as Named)}</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <td>Western zodiac</td>
-              <td>{String(zodiac.name || "—")}</td>
-              <td>—</td>
-              <td>—</td>
-            </tr>
-          </tbody>
-        </table>
-        <table className="data" style={{ marginTop: 10 }}>
-          <thead>
-            <tr>
-              <th>Attribute</th>
-              <th>Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(
-              [
-                ["Deity", extra.deity],
-                ["Ganam", extra.ganam],
-                ["Symbol", extra.symbol],
-                ["Animal sign", extra.animal_sign],
-                ["Nadi", extra.nadi],
-                ["Color", extra.color],
-                ["Best direction", extra.best_direction],
-                ["Syllables", extra.syllables],
-                ["Birth stone", extra.birth_stone],
-                ["Gender", extra.gender],
-                ["Planet", extra.planet],
-                ["Enemy yoni", extra.enemy_yoni],
-              ] as [string, unknown][]
-            ).map(([k, v]) => (
-              <tr key={k}>
-                <td>{k}</td>
-                <td>{String(v || "—")}</td>
+  const dashaContent = (
+    <div>
+      <KvTable
+        rows={[
+          ["Lord", lordLabel(balanceLord)],
+          ["Balance", String(balance.description || balance.duration || "—")],
+          ["Mahadasha", String(selectedMaha?.name || "—")],
+          ["Antardasha", String(selectedAntar?.name || "—")],
+        ]}
+      />
+      <p className="muted" style={{ margin: "12px 0 8px" }}>
+        Mahadasha — click a row for Antardasha. Current period highlighted.
+      </p>
+      <table className="data">
+        <thead>
+          <tr>
+            <th>Lord</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {periods.map((p) => {
+            const current = inRange(p.start, p.end);
+            const selected = selectedMaha?.name === p.name;
+            return (
+              <tr
+                key={`maha-${p.name}-${p.start}`}
+                onClick={() => {
+                  setSelectedMahaName(String(p.name || ""));
+                  setSelectedAntarName("");
+                }}
+                style={{
+                  cursor: "pointer",
+                  background: current ? "#fff3c4" : selected ? "#fffcf5" : undefined,
+                }}
+              >
+                <td>
+                  <strong>{p.name || "—"}</strong>
+                </td>
+                <td>{fmtDate(p.start)}</td>
+                <td>{fmtDate(p.end)}</td>
+                <td>{current ? "Current" : selected ? "Selected" : "—"}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </Section>
-
-      <Section heading="Mangal dosha">
-        <KvTable
-          rows={[
-            ["Has dosha", mangal.has_dosha ? "Yes" : "No"],
-            ["Type", String(mangal.type || "—")],
-            ["Has exception", mangal.has_exception ? "Yes" : "No"],
-            ["Summary", String(mangal.description || "—")],
-          ]}
-        />
-        {Array.isArray(mangal.exceptions) && mangal.exceptions.length > 0 ? (
-          <>
-            <p className="muted" style={{ marginTop: 10, marginBottom: 6 }}>
-              Exceptions
-            </p>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Exception</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mangal.exceptions.map((item, idx) => (
-                  <tr key={`ex-${idx}`}>
-                    <td>{idx + 1}</td>
-                    <td>{String(item)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        ) : null}
-        {Array.isArray(mangal.remedies) && mangal.remedies.length > 0 ? (
-          <>
-            <p className="muted" style={{ marginTop: 10, marginBottom: 6 }}>
-              Remedies
-            </p>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Remedy</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mangal.remedies.map((item, idx) => (
-                  <tr key={`rem-${idx}`}>
-                    <td>{idx + 1}</td>
-                    <td>{String(item)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        ) : null}
-      </Section>
-
-      <Section heading="Yogas present">
-        {activeYogas.length === 0 ? (
-          <p className="muted">No active yogas reported.</p>
-        ) : (
-          activeYogas.map((group) => (
-            <div key={group.name} style={{ marginBottom: 12 }}>
-              <p style={{ margin: "0 0 6px", fontWeight: 600 }}>{group.name}</p>
-              {group.description ? <p className="muted">{group.description}</p> : null}
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>Yoga</th>
-                    <th>Description</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {group.yogas.map((y) => (
-                    <tr key={String(y.name)}>
-                      <td>{String(y.name || "—")}</td>
-                      <td>{String(y.description || "—")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))
-        )}
-      </Section>
-
-      <Section heading="Dasha balance at birth">
-        <KvTable
-          rows={[
-            ["Lord", lordLabel(balanceLord)],
-            ["Balance", String(balance.description || balance.duration || "—")],
-          ]}
-        />
-      </Section>
-
-      <Section heading="Mahadasha periods">
-        <p className="muted" style={{ marginBottom: 8 }}>
-          Click a row to load its Antardasha. Current period is highlighted.
-        </p>
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Lord</th>
-              <th>Start</th>
-              <th>End</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {periods.map((p) => {
-              const current = inRange(p.start, p.end);
-              const selected = selectedMaha?.name === p.name;
-              return (
-                <tr
-                  key={`maha-${p.name}-${p.start}`}
-                  onClick={() => {
-                    setSelectedMahaName(String(p.name || ""));
-                    setSelectedAntarName("");
-                  }}
-                  style={{
-                    cursor: "pointer",
-                    background: current ? "#fff3c4" : selected ? "#fffcf5" : undefined,
-                  }}
-                >
-                  <td>
-                    <strong>{p.name || "—"}</strong>
-                  </td>
-                  <td>{fmtDate(p.start)}</td>
-                  <td>{fmtDate(p.end)}</td>
-                  <td>{current ? "Current" : selected ? "Selected" : "—"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Section>
+            );
+          })}
+        </tbody>
+      </table>
 
       {selectedMaha ? (
-        <Section heading={`Antardasha — ${selectedMaha.name}`}>
+        <>
+          <p style={{ margin: "14px 0 8px", fontWeight: 600 }}>Antardasha — {selectedMaha.name}</p>
           <table className="data">
             <thead>
               <tr>
@@ -386,11 +354,14 @@ function DashaReport({ payload, envelope }: { payload: Record<string, unknown>; 
               })}
             </tbody>
           </table>
-        </Section>
+        </>
       ) : null}
 
       {selectedAntar ? (
-        <Section heading={`Pratyantardasha — ${selectedMaha?.name} / ${selectedAntar.name}`}>
+        <>
+          <p style={{ margin: "14px 0 8px", fontWeight: 600 }}>
+            Pratyantardasha — {selectedMaha?.name} / {selectedAntar.name}
+          </p>
           <table className="data">
             <thead>
               <tr>
@@ -404,10 +375,7 @@ function DashaReport({ payload, envelope }: { payload: Record<string, unknown>; 
               {pratyans.map((p) => {
                 const current = inRange(p.start, p.end);
                 return (
-                  <tr
-                    key={`prat-${p.name}-${p.start}`}
-                    style={{ background: current ? "#fff3c4" : undefined }}
-                  >
+                  <tr key={`prat-${p.name}-${p.start}`} style={{ background: current ? "#fff3c4" : undefined }}>
                     <td>
                       <strong>{p.name || "—"}</strong>
                     </td>
@@ -419,48 +387,261 @@ function DashaReport({ payload, envelope }: { payload: Record<string, unknown>; 
               })}
             </tbody>
           </table>
-        </Section>
+        </>
       ) : null}
     </div>
   );
+
+  const tabs: TabDef[] = [
+    { id: "birth", label: "Birth", content: <BirthTab envelope={envelope} /> },
+    {
+      id: "nakshatra",
+      label: "Nakshatra",
+      content: (
+        <div>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Name</th>
+                <th>Lord</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Nakshatra</td>
+                <td>{String(nakshatra.name || "—")}</td>
+                <td>{lordLabel(asRecord(nakshatra.lord) as Named)}</td>
+                <td>Pada {String(nakshatra.pada ?? "—")}</td>
+              </tr>
+              <tr>
+                <td>Moon sign (Chandra)</td>
+                <td>{String(chandra.name || "—")}</td>
+                <td>{lordLabel(asRecord(chandra.lord) as Named)}</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <td>Sun sign (Soorya)</td>
+                <td>{String(soorya.name || "—")}</td>
+                <td>{lordLabel(asRecord(soorya.lord) as Named)}</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <td>Western zodiac</td>
+                <td>{String(zodiac.name || "—")}</td>
+                <td>—</td>
+                <td>—</td>
+              </tr>
+            </tbody>
+          </table>
+          <table className="data" style={{ marginTop: 10 }}>
+            <thead>
+              <tr>
+                <th>Attribute</th>
+                <th>Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["Deity", extra.deity],
+                  ["Ganam", extra.ganam],
+                  ["Symbol", extra.symbol],
+                  ["Animal sign", extra.animal_sign],
+                  ["Nadi", extra.nadi],
+                  ["Color", extra.color],
+                  ["Best direction", extra.best_direction],
+                  ["Syllables", extra.syllables],
+                  ["Birth stone", extra.birth_stone],
+                  ["Gender", extra.gender],
+                  ["Planet", extra.planet],
+                  ["Enemy yoni", extra.enemy_yoni],
+                ] as [string, unknown][]
+              ).map(([k, v]) => (
+                <tr key={k}>
+                  <td>{k}</td>
+                  <td>{String(v || "—")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ),
+    },
+    {
+      id: "dosha",
+      label: "Mangal dosha",
+      content: (
+        <div>
+          <KvTable
+            rows={[
+              ["Has dosha", mangal.has_dosha ? "Yes" : "No"],
+              ["Type", String(mangal.type || "—")],
+              ["Has exception", mangal.has_exception ? "Yes" : "No"],
+              ["Summary", String(mangal.description || "—")],
+            ]}
+          />
+          {Array.isArray(mangal.exceptions) && mangal.exceptions.length > 0 ? (
+            <>
+              <p className="muted" style={{ marginTop: 10, marginBottom: 6 }}>
+                Exceptions
+              </p>
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Exception</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mangal.exceptions.map((item, idx) => (
+                    <tr key={`ex-${idx}`}>
+                      <td>{idx + 1}</td>
+                      <td>{String(item)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          ) : null}
+          {Array.isArray(mangal.remedies) && mangal.remedies.length > 0 ? (
+            <>
+              <p className="muted" style={{ marginTop: 10, marginBottom: 6 }}>
+                Remedies
+              </p>
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Remedy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mangal.remedies.map((item, idx) => (
+                    <tr key={`rem-${idx}`}>
+                      <td>{idx + 1}</td>
+                      <td>{String(item)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: "yogas",
+      label: "Yogas",
+      content:
+        activeYogas.length === 0 ? (
+          <p className="muted">No active yogas reported.</p>
+        ) : (
+          <div>
+            {activeYogas.map((group) => (
+              <div key={group.name} style={{ marginBottom: 12 }}>
+                <p style={{ margin: "0 0 6px", fontWeight: 600 }}>{group.name}</p>
+                {group.description ? <p className="muted">{group.description}</p> : null}
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Yoga</th>
+                      <th>Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {group.yogas.map((y) => (
+                      <tr key={String(y.name)}>
+                        <td>{String(y.name || "—")}</td>
+                        <td>{String(y.description || "—")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        ),
+    },
+    { id: "dasha", label: "Dasha", content: dashaContent },
+  ];
+
+  return <TabShell tabs={tabs} initial="dasha" />;
+}
+
+function StructuredReport({ envelope, payload }: { envelope: Record<string, unknown>; payload: Record<string, unknown> }) {
+  const type = String(envelope.type || "").toLowerCase();
+  const tabs: TabDef[] = [{ id: "birth", label: "Birth", content: <BirthTab envelope={envelope} /> }];
+
+  const preferKeys = [
+    "planets",
+    "houses",
+    "cusps",
+    "chart",
+    "significators",
+    "notes",
+    "horoscope",
+    "sav",
+    "vargas",
+    "primary",
+    "remedies",
+    "windows",
+    "suggestions",
+    "guna",
+    "score",
+    "total",
+  ];
+
+  const dataKeys = Object.keys(payload).filter((k) => !["birth", "provider", "type", "live"].includes(k));
+  const ordered = [
+    ...preferKeys.filter((k) => dataKeys.includes(k)),
+    ...dataKeys.filter((k) => !preferKeys.includes(k)),
+  ];
+
+  for (const key of ordered) {
+    const value = payload[key];
+    if (value == null) continue;
+    tabs.push({
+      id: key,
+      label: titleCase(key),
+      content: <ObjectBlock value={value} />,
+    });
+  }
+
+  if (tabs.length === 1) {
+    tabs.push({
+      id: "raw",
+      label: titleCase(type || "Details"),
+      content: <ObjectBlock value={payload} />,
+    });
+  }
+
+  return <TabShell tabs={tabs} initial={tabs[1]?.id || "birth"} />;
 }
 
 function GenericObjectTables({ data }: { data: Record<string, unknown> }) {
-  const entries = Object.entries(data).filter(([, v]) => v != null && typeof v !== "object");
+  const scalars = Object.entries(data).filter(([, v]) => v == null || typeof v !== "object");
   const nested = Object.entries(data).filter(([, v]) => v && typeof v === "object");
-  return (
-    <div className="report-pane" style={{ marginTop: 10, maxHeight: "none" }}>
-      {entries.length ? (
-        <Section heading="Summary">
-          <KvTable rows={entries.map(([k, v]) => [k, String(v)])} />
-        </Section>
-      ) : null}
-      {nested.map(([k, v]) => (
-        <Section key={k} heading={k}>
-          {Array.isArray(v) ? (
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {v.slice(0, 50).map((item, idx) => (
-                  <tr key={`${k}-${idx}`}>
-                    <td>{idx + 1}</td>
-                    <td>{typeof item === "object" ? JSON.stringify(item) : String(item)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <pre style={{ whiteSpace: "pre-wrap", margin: 0 }}>{JSON.stringify(v, null, 2)}</pre>
-          )}
-        </Section>
-      ))}
-    </div>
-  );
+  const tabs: TabDef[] = [];
+  if (scalars.length) {
+    tabs.push({
+      id: "summary",
+      label: "Summary",
+      content: <KvTable rows={scalars.map(([k, v]) => [titleCase(k), String(v)])} />,
+    });
+  }
+  for (const [k, v] of nested) {
+    tabs.push({ id: k, label: titleCase(k), content: <ObjectBlock value={v} /> });
+  }
+  if (!tabs.length) {
+    return (
+      <div className="report-pane" style={{ marginTop: 10 }}>
+        <p className="muted">No tabular fields in this response.</p>
+      </div>
+    );
+  }
+  return <TabShell tabs={tabs} />;
 }
 
 export function ReportView({ title, subtitle, live, data }: ReportViewProps) {
@@ -487,6 +668,8 @@ export function ReportView({ title, subtitle, live, data }: ReportViewProps) {
         </pre>
       ) : isDasha && payload && envelope ? (
         <DashaReport payload={payload} envelope={envelope} />
+      ) : envelope && payload ? (
+        <StructuredReport envelope={envelope} payload={payload} />
       ) : envelope ? (
         <GenericObjectTables data={envelope} />
       ) : (
