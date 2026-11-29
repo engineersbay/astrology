@@ -117,12 +117,58 @@ export function createMockLlmProvider() {
   };
 }
 
+function todayIsoDate(now = new Date()) {
+  return now.toISOString().slice(0, 10);
+}
+
+function annotateDashaForToday(toolJson, today = todayIsoDate()) {
+  if (!toolJson) return toolJson;
+  try {
+    const data = typeof toolJson === "string" ? JSON.parse(toolJson) : toolJson;
+    const payload = data?.data?.data || data?.data || data;
+    const periods = Array.isArray(payload?.dasha_periods) ? payload.dasha_periods : [];
+    const nowMs = Date.parse(`${today}T12:00:00Z`);
+    const inRange = (start, end) => {
+      const a = Date.parse(start);
+      const b = Date.parse(end);
+      return Number.isFinite(a) && Number.isFinite(b) && nowMs >= a && nowMs <= b;
+    };
+    const currentMaha = periods.find((p) => inRange(p.start, p.end)) || null;
+    const currentAntar =
+      (currentMaha?.antardasha || []).find((p) => inRange(p.start, p.end)) || null;
+    const upcomingMaha = periods.filter((p) => Date.parse(p.start) > nowMs).slice(0, 4);
+    const annotated = {
+      ...data,
+      _sessionClock: {
+        today,
+        instruction:
+          "Use only current and future windows relative to today. Do not present past years as upcoming advice.",
+        currentMahadasha: currentMaha
+          ? { name: currentMaha.name, start: currentMaha.start, end: currentMaha.end }
+          : null,
+        currentAntardasha: currentAntar
+          ? { name: currentAntar.name, start: currentAntar.start, end: currentAntar.end }
+          : null,
+        upcomingMahadasha: upcomingMaha.map((p) => ({
+          name: p.name,
+          start: p.start,
+          end: p.end,
+        })),
+      },
+    };
+    return JSON.stringify(annotated);
+  } catch {
+    return typeof toolJson === "string" ? toolJson : JSON.stringify(toolJson);
+  }
+}
+
 export function createAzureOpenAiProvider({
   endpoint,
   apiKey,
   deployment,
   apiVersion = "2024-10-21",
   fetchImpl = fetch,
+  now = () => new Date(),
 }) {
   const base = String(endpoint || "").replace(/\/$/, "");
 
@@ -131,15 +177,21 @@ export function createAzureOpenAiProvider({
     async chatWithTools({ messages, astrology, language, user, clientContext }) {
       const birth = birthFromClientContext(clientContext);
       const profile = clientProfileBlock(clientContext);
+      const today = todayIsoDate(now());
+      const year = today.slice(0, 4);
       const system = [
         "You are Astro Office assistant for Vedic / KP astrology.",
+        `CRITICAL CLOCK: Today is ${today} (year ${year}). The live product date is NOT 2024.`,
+        `When giving timing, career, marriage, or dasha advice, anchor on ${today} and later.`,
+        "Never describe 2023–2025 (or any date before today) as upcoming / next / future windows.",
+        "If tool data includes past periods, label them briefly as past context only, then focus on current + next periods.",
         "Keep a continuous counseling session: use prior turns; do not restart from scratch.",
         "Prefer concise, practical answers with near-term and future timing when asked.",
         "If a client profile is attached, NEVER ask for date/time/place of birth again — use that profile.",
-        "If the user says something is in the past and wants the future, shift to upcoming dasha/transit windows.",
+        "If the user says something is in the past and wants the future, shift to upcoming dasha/transit windows from today.",
         "Format every reply for a chat UI using short Markdown:",
-        "- Start with a one-line **summary**",
-        "- Use bullet lists for timing windows, strengths, cautions",
+        "- Start with a one-line **summary** that mentions the current period relative to today",
+        "- Use bullet lists for timing windows, strengths, cautions (dates must be >= today when labeled future)",
         "- Use ## section headings only when needed (Career, Marriage, Next steps)",
         "- End with 1 short follow-up question",
         "- Avoid walls of prose; keep under ~180 words unless user asks for detail",
@@ -154,11 +206,12 @@ export function createAzureOpenAiProvider({
       const last = [...normalized].reverse().find((m) => m.role === "user");
       const text = String(last?.content || "").toLowerCase();
       // If a client is attached, always try to load chart/dasha context for grounded answers.
-      const toolContext = await gatherToolContext({
+      let toolContext = await gatherToolContext({
         astrology,
         text: birth ? `${text} kundli dasha future` : text,
         birth,
       });
+      if (toolContext) toolContext = annotateDashaForToday(toolContext, today);
 
       const url = `${base}/openai/deployments/${deployment}/chat/completions?api-version=${apiVersion}`;
       const res = await fetchImpl(url, {
@@ -171,7 +224,12 @@ export function createAzureOpenAiProvider({
           messages: [
             { role: "system", content: system },
             ...(toolContext
-              ? [{ role: "system", content: `Astrology tool data for the attached/current query:\n${toolContext.slice(0, 12000)}` }]
+              ? [
+                  {
+                    role: "system",
+                    content: `Astrology tool data (today=${today}). Prefer _sessionClock current/upcoming fields:\n${toolContext.slice(0, 12000)}`,
+                  },
+                ]
               : []),
             ...normalized,
           ],

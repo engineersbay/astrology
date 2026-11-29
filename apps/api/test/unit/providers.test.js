@@ -248,6 +248,7 @@ test("mock and azure llm providers", async () => {
   assert.equal(clientChat.reply, "Future dasha focus for Sandesh");
   assert.equal(clientChat.clientAttached, true);
   assert.ok(capturedBody.messages.some((m) => /Sandesh Salunke/.test(m.content)));
+  assert.ok(capturedBody.messages.some((m) => /CRITICAL CLOCK: Today is /.test(m.content)));
   assert.ok(capturedBody.messages.some((m) => m.role === "assistant"));
   assert.equal(capturedBody.messages.filter((m) => m.role === "user").length, 2);
 
