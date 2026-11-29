@@ -4,6 +4,7 @@ import { AppError } from "./errors.js";
 import { verifyGoogleIdToken } from "./google.js";
 import { parseClientInput, readIdToken } from "./input.js";
 import { signSession, verifySession } from "./tokens.js";
+import { enrichUsageSummary, monthBounds } from "./pricing.js";
 import {
   USER_STATUS,
   authDenialCode,
@@ -168,10 +169,16 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
     "/v1/admin/usage",
     asyncRoute(async (req, res) => {
       await requireAdmin(req, config, store);
-      const from = typeof req.query.from === "string" ? req.query.from : null;
-      const to = typeof req.query.to === "string" ? req.query.to : null;
+      const month = monthBounds();
+      const from =
+        typeof req.query.from === "string" && req.query.from ? req.query.from : month.from;
+      const to = typeof req.query.to === "string" && req.query.to ? req.query.to : month.to;
+      const label =
+        from === month.from && to === month.to
+          ? month.label
+          : `${String(from).slice(0, 10)}…${String(to).slice(0, 10)}`;
       const items = await store.summarizeUsage({ from, to });
-      res.json({ items, from, to });
+      res.json(enrichUsageSummary(items, { from, to, label }));
     }),
   );
 

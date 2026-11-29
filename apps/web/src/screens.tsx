@@ -474,18 +474,41 @@ type UsageRow = {
   name: string;
   eventType: string;
   units: number;
+  rateInr?: number;
+  amountInr?: number;
 };
+
+type UsageUser = {
+  userId: number;
+  email: string;
+  name: string;
+  units: number;
+  amountInr: number;
+};
+
+type UsagePayload = {
+  currency: string;
+  period: { label?: string | null };
+  ratesInr: Record<string, number>;
+  items: UsageRow[];
+  users: UsageUser[];
+  totals: { units: number; amountInr: number };
+};
+
+function inr(amount: number) {
+  return `₹${Number(amount || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+}
 
 export function UsageScreen() {
   const { user } = useAuth();
-  const [items, setItems] = useState<UsageRow[]>([]);
+  const [data, setData] = useState<UsagePayload | null>(null);
   const [error, setError] = useState("");
   const staff = isStaff(user?.role);
 
   async function load() {
     try {
-      const body = await api<{ items: UsageRow[] }>("/v1/admin/usage");
-      setItems(body.items || []);
+      const body = await api<UsagePayload>("/v1/admin/usage");
+      setData(body);
     } catch (err) {
       setError((err as ApiError).code || "admin_required");
     }
@@ -505,42 +528,94 @@ export function UsageScreen() {
     );
   }
 
+  const period = data?.period?.label || "this month";
+  const users = data?.users || [];
+  const items = data?.items || [];
+  const rates = data?.ratesInr || {};
+
   return (
     <div className="app-body screen-enter">
       <div className="panel">
         <div className="panel-title">
-          <h2>Usage</h2>
+          <h2>Usage · {period}</h2>
           <button className="btn" type="button" onClick={() => void load()}>
             Refresh
           </button>
         </div>
-        <p className="muted">Per-user metering for future billing. No invoices yet — counts only.</p>
+        <p className="muted">
+          Monthly INR cost by product user (list rates). Total this month:{" "}
+          <strong>{inr(data?.totals?.amountInr || 0)}</strong>
+        </p>
         {error ? <p className="error">{error}</p> : null}
+
+        <h3 style={{ marginTop: 16, color: "var(--maroon)" }}>By user</h3>
         <table className="data">
           <thead>
             <tr>
               <th>User</th>
               <th>Email</th>
+              <th>Units</th>
+              <th>Cost (INR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((row) => (
+              <tr key={row.userId}>
+                <td>{row.name}</td>
+                <td>{row.email}</td>
+                <td>{row.units}</td>
+                <td>{inr(row.amountInr)}</td>
+              </tr>
+            ))}
+            {users.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="muted">
+                  No usage this month yet.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+
+        <h3 style={{ marginTop: 20, color: "var(--maroon)" }}>Event detail</h3>
+        <table className="data">
+          <thead>
+            <tr>
+              <th>User</th>
               <th>Event</th>
               <th>Units</th>
+              <th>Rate</th>
+              <th>Amount</th>
             </tr>
           </thead>
           <tbody>
             {items.map((row) => (
               <tr key={`${row.userId}-${row.eventType}`}>
-                <td>{row.name}</td>
                 <td>{row.email}</td>
                 <td>{row.eventType}</td>
                 <td>{row.units}</td>
+                <td>{inr(row.rateInr ?? rates[row.eventType] ?? 0)}</td>
+                <td>{inr(row.amountInr || 0)}</td>
               </tr>
             ))}
-            {items.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="muted">
-                  No usage recorded yet.
-                </td>
+          </tbody>
+        </table>
+
+        <h3 style={{ marginTop: 20, color: "var(--maroon)" }}>List rates (INR / unit)</h3>
+        <table className="data">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>INR</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(rates).map(([event, rate]) => (
+              <tr key={event}>
+                <td>{event}</td>
+                <td>{inr(rate)}</td>
               </tr>
-            ) : null}
+            ))}
           </tbody>
         </table>
       </div>

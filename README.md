@@ -27,7 +27,7 @@ Open http://127.0.0.1:5175
 | Area | Behavior |
 |------|----------|
 | Auth | Google OAuth only + pending/approved/rejected gate; seed user is superadmin |
-| Users / Usage | Admin approve/reject + per-user usage metering (billing later) |
+| Users / Usage | Admin approve/reject + monthly INR usage cost per product user |
 | Clients | Name, place, DOB/TOB, lat/lng/tz, notes |
 | Astrology | `AstrologyProvider` → mock or Prokerala (+ TiDB `calc_cache`) |
 | Agent | `LlmProvider` → mock or Azure OpenAI stage (`gpt-4.1-mini`) |

@@ -3,6 +3,7 @@ import test from "node:test";
 import { loadConfig } from "../../src/config.js";
 import { parseClientInput } from "../../src/input.js";
 import { createMemoryStore } from "../../src/memory-store.js";
+import { costInr, enrichUsageSummary, monthBounds } from "../../src/pricing.js";
 import {
   createAstrologyProvider,
   createCachingAstrologyProvider,
@@ -34,6 +35,24 @@ const birth = {
   lng: 72.8777,
   tz: "+05:30",
 };
+
+test("pricing computes INR monthly usage totals", () => {
+  const bounds = monthBounds(new Date("2026-11-15T12:00:00Z"));
+  assert.equal(bounds.label, "2026-11");
+  assert.equal(costInr("match", 2), 50);
+  const summary = enrichUsageSummary(
+    [
+      { userId: 1, email: "a@example.com", name: "A", eventType: "panchang", units: 3 },
+      { userId: 1, email: "a@example.com", name: "A", eventType: "agent_chat", units: 1 },
+      { userId: 2, email: "b@example.com", name: "B", eventType: "match", units: 1 },
+    ],
+    bounds,
+  );
+  assert.equal(summary.currency, "INR");
+  assert.equal(summary.users[0].email, "b@example.com");
+  assert.equal(summary.users[0].amountInr, 25);
+  assert.equal(summary.totals.amountInr, 3 * 5 + 8 + 25);
+});
 
 test("user-access helpers", () => {
   assert.equal(isApproved({ status: USER_STATUS.approved }), true);

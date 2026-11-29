@@ -248,9 +248,13 @@ test("an approved Gmail can sign in, create a geo client, and use calc routes", 
 
   const usage = await request(app).get("/v1/admin/usage").set("Authorization", `Bearer ${token}`);
   assert.equal(usage.status, 200);
+  assert.equal(usage.body.currency, "INR");
+  assert.ok(usage.body.period?.label);
   assert.ok(Array.isArray(usage.body.items));
-  assert.ok(usage.body.items.some((row) => row.eventType === "panchang" && row.units >= 1));
+  assert.ok(Array.isArray(usage.body.users));
+  assert.ok(usage.body.items.some((row) => row.eventType === "panchang" && row.units >= 1 && row.amountInr > 0));
   assert.ok(usage.body.items.some((row) => row.eventType === "agent_chat" && row.units >= 1));
+  assert.ok(usage.body.totals.amountInr > 0);
 
   const pendingUser = await store.registerPendingUser({ email: "wait@example.com", name: "Wait" });
   const approved = await request(app)

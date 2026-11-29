@@ -34,8 +34,8 @@ API records billable events in `usage_events`:
 Admin product screens:
 
 - **Users** — approve / reject
-- **Usage** — per-user unit counts
+- **Usage** — current calendar month, INR cost per product user + event detail
 
-API: `GET /v1/admin/usage?from=&to=`
+API: `GET /v1/admin/usage` (defaults to this UTC month). Optional `?from=&to=`.
 
-Metering is storage-only today. Plans / invoices come later.
+List rates (INR / unit) live in `apps/api/src/pricing.js` — change there when you set commercial plans.
