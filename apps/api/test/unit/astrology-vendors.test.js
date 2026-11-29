@@ -38,7 +38,7 @@ test("mock adapter covers extended capabilities", async () => {
   assert.ok((await mock.getBabyNames({ nakshatra: "Rohini", pada: 2 })).suggestions);
 });
 
-test("local adapter numerology biorhythm babynames", async () => {
+test("local adapter numerology biorhythm babynames muhurt ruling tara", async () => {
   const local = createLocalAstrologyProvider();
   const n = await local.getNumerology({ name: "Asha", dob: "1990-01-15" });
   assert.equal(n.provider, "local");
@@ -46,6 +46,12 @@ test("local adapter numerology biorhythm babynames", async () => {
   assert.ok(typeof b.physical === "number");
   const names = await local.getBabyNames({ nakshatra: "Ashwini", pada: 1 });
   assert.ok(names.suggestions.length);
+  const muhurt = await local.getMuhurt({ date: "2026-01-01", lat: 19, lng: 72, event: "marriage" });
+  assert.ok(muhurt.windows.length);
+  const ruling = await local.getRuling({ date: "2026-01-01" });
+  assert.ok(ruling.dayLord);
+  const tara = await local.getTara(birth);
+  assert.equal(tara.taras.length, 9);
 });
 
 test("astrologyapi adapter posts with basic auth", async () => {

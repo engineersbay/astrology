@@ -17,6 +17,13 @@ import {
   UsersScreen,
 } from "./screens";
 import { SettingsScreen } from "./settings-screen";
+import {
+  BiodataScreen,
+  CounselingScreen,
+  DataformsScreen,
+  FaqScreen,
+  MaintenanceScreen,
+} from "./utility-screens";
 
 const LIVE_RENDERERS: Record<string, (props: { onNavigate: (id: string) => void }) => ReactNode> = {
   dashboard: ({ onNavigate }) => <DashboardScreen onNavigate={onNavigate} />,
@@ -26,6 +33,11 @@ const LIVE_RENDERERS: Record<string, (props: { onNavigate: (id: string) => void 
   users: () => <UsersScreen />,
   usage: () => <UsageScreen />,
   settings: () => <SettingsScreen />,
+  faq: () => <FaqScreen />,
+  counseling: () => <CounselingScreen />,
+  dataforms: () => <DataformsScreen />,
+  biodata: () => <BiodataScreen />,
+  maintenance: () => <MaintenanceScreen />,
 };
 
 export function App() {

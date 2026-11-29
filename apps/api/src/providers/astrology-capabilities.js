@@ -18,6 +18,8 @@ export const CAPABILITIES = [
   "kpPredictions",
   "biorhythm",
   "babynames",
+  "ruling",
+  "tara",
 ];
 
 export const CAPABILITY_METHODS = {
@@ -39,6 +41,8 @@ export const CAPABILITY_METHODS = {
   kpPredictions: "getKpPredictions",
   biorhythm: "getBiorhythm",
   babynames: "getBabyNames",
+  ruling: "getRuling",
+  tara: "getTara",
 };
 
 /** Screen id → capability used for Live badge. */
@@ -65,21 +69,20 @@ export const SCREEN_CAPABILITY = {
   "tr-current": "transit",
   "tr-yearly": "transit",
   "tr-advanced": "transit",
-  "tr-ruling": "transit",
+  "tr-ruling": "ruling",
   "tr-kp": "kpPredictions",
   "tr-vital": "transit",
-  "tr-sarvatovedh": "transit",
+  "tr-sarvatovedh": "panchang",
   "per-power": "ashtakvarga",
-  "per-tara": "dasha",
-  "per-rasi": "dasha",
+  "per-tara": "tara",
+  "per-rasi": "transit",
   "per-sarvato": "panchang",
-  biodata: "kundli",
   babynames: "babynames",
   biorhythms: "biorhythm",
   calendar: "panchang",
   tithicalendar: "panchang",
-  "new-ruling": "transit",
-  "new-lsrd": "kpPredictions",
+  "new-ruling": "ruling",
+  "new-lsrd": "ruling",
   "new-vedic": "panchang",
   "kp-prashna": "kpPrashna",
   "kp-cusps": "kpCusps",

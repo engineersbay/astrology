@@ -133,8 +133,20 @@ export function createAstrologyApiProvider({
       return { provider: "astrologyapi", type: "ashtakvarga", birth, data: { planets, houses } };
     },
     async getShodash(birth) {
-      const data = await apiPost("/horo_chart/D9", birthBody(birth));
-      return { provider: "astrologyapi", type: "shodash", birth, data };
+      const bb = birthBody(birth);
+      const charts = ["D1", "D2", "D3", "D4", "D7", "D9", "D10", "D12", "D16", "D20", "D24", "D27", "D30", "D40", "D45", "D60"];
+      const entries = await Promise.all(
+        charts.map(async (code) => {
+          try {
+            const data = await apiPost(`/horo_chart/${code}`, bb);
+            return [code, data];
+          } catch {
+            return [code, null];
+          }
+        }),
+      );
+      const vargas = Object.fromEntries(entries.filter(([, data]) => data != null));
+      return { provider: "astrologyapi", type: "shodash", birth, data: { vargas, primary: vargas.D9 || null } };
     },
     async getBhava(birth) {
       const data = await apiPost("/bhav_madhya", birthBody(birth));

@@ -104,7 +104,7 @@ export function createCachingAstrologyProvider(inner, cacheStore) {
         assertBirth(args[1]);
         return cached(cap, { a: args[0], b: args[1] }, () => original(...args));
       }
-      if (["kundli", "dosha", "dasha", "ashtakvarga", "shodash", "bhava", "gemstones", "lalkitab", "kpCusps", "kpPredictions"].includes(cap)) {
+      if (["kundli", "dosha", "dasha", "ashtakvarga", "shodash", "bhava", "gemstones", "lalkitab", "kpCusps", "kpPredictions", "tara"].includes(cap)) {
         assertBirth(args[0]);
       }
       return cached(cap, args[0] ?? {}, () => original(...args));

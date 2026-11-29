@@ -945,6 +945,29 @@ table.data tr:nth-child(even) td {
   max-height: 520px;
 }
 
+@media print {
+  .app-sidebar,
+  .app-top,
+  .app-tabs,
+  .app-status,
+  .action-bar,
+  .agent-fab,
+  .tool-btn,
+  .badge-mock {
+    display: none !important;
+  }
+
+  .report-pane {
+    max-height: none;
+    overflow: visible;
+    border: 0;
+  }
+
+  .app-body {
+    overflow: visible;
+  }
+}
+
 .report-pane h3 {
   margin-top: 0;
   color: var(--maroon);

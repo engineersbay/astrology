@@ -4,6 +4,7 @@ import { isStaff, isSuperAdmin, useAuth } from "./auth";
 import { loadCapabilities, screenIsLive, type CapInfo } from "./capabilities";
 import { useLang } from "./i18n";
 import { DASHBOARD_GROUPS, LIVE_SCREEN_IDS } from "./nav";
+import { ReportView } from "./report-view";
 
 function authMessage(code?: string) {
   if (code === "pending_approval") return "Your Google account is awaiting admin approval.";
@@ -208,7 +209,8 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
 export function HoroscopesScreen() {
   const { clients, addClient } = useAuth();
   const [selected, setSelected] = useState<Client | null>(clients[0] || null);
-  const [result, setResult] = useState("");
+  const [result, setResult] = useState<unknown>(null);
+  const [saveMsg, setSaveMsg] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -240,7 +242,7 @@ export function HoroscopesScreen() {
       const body = await api<{ client: Client }>("/v1/clients", { method: "POST", body: payload });
       addClient(body.client);
       setSelected(body.client);
-      setResult("Client saved.");
+      setSaveMsg("Client saved.");
     } catch (err) {
       setError((err as ApiError).code || "save_failed");
     }
@@ -250,14 +252,16 @@ export function HoroscopesScreen() {
     if (!selected) return;
     setBusy(true);
     setError("");
+    setSaveMsg("");
     try {
       const body = await api<Record<string, unknown>>(`/v1/charts/${kind}`, {
         method: "POST",
         body: { clientId: selected.id },
       });
-      setResult(formatChartReport(kind, selected, body));
+      setResult(body);
     } catch (err) {
       setError((err as ApiError).code || "chart_failed");
+      setResult(null);
     } finally {
       setBusy(false);
     }
@@ -352,11 +356,8 @@ export function HoroscopesScreen() {
             </div>
           </form>
           {error ? <p className="error">{error}</p> : null}
-          {result ? (
-            <pre className="report-pane" style={{ marginTop: 12, whiteSpace: "pre-wrap" }}>
-              {result}
-            </pre>
-          ) : null}
+          {saveMsg ? <p className="muted">{saveMsg}</p> : null}
+          {result ? <ReportView live title="Chart result" data={result} /> : null}
         </div>
         <div className="panel">
           <div className="panel-title">
@@ -382,11 +383,12 @@ export function HoroscopesScreen() {
 }
 
 export function PanchangScreen() {
-  const [result, setResult] = useState("");
+  const [result, setResult] = useState<unknown>(null);
   const [error, setError] = useState("");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    setError("");
     const fd = new FormData(e.target as HTMLFormElement);
     const date = String(fd.get("date") || "");
     const lat = String(fd.get("lat") || "19.076");
@@ -394,9 +396,10 @@ export function PanchangScreen() {
     try {
       const qs = new URLSearchParams({ date, lat, lng, tz: "+05:30" });
       const body = await api<Record<string, unknown>>(`/v1/panchang?${qs}`);
-      setResult(JSON.stringify(body, null, 2));
+      setResult(body);
     } catch (err) {
       setError((err as ApiError).code || "panchang_failed");
+      setResult(null);
     }
   }
 
@@ -423,14 +426,15 @@ export function PanchangScreen() {
             <button className="btn btn-primary" type="submit">
               Load panchang
             </button>
+            {result ? (
+              <button className="btn" type="button" onClick={() => window.print()}>
+                Print
+              </button>
+            ) : null}
           </div>
         </form>
         {error ? <p className="error">{error}</p> : null}
-        {result ? (
-          <pre className="report-pane" style={{ marginTop: 12, whiteSpace: "pre-wrap" }}>
-            {result}
-          </pre>
-        ) : null}
+        {result ? <ReportView live title="Panchang" data={result} /> : null}
       </div>
     </div>
   );
@@ -438,11 +442,12 @@ export function PanchangScreen() {
 
 export function MatchScreen() {
   const { clients } = useAuth();
-  const [result, setResult] = useState("");
+  const [result, setResult] = useState<unknown>(null);
   const [error, setError] = useState("");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    setError("");
     const fd = new FormData(e.target as HTMLFormElement);
     const boyClientId = String(fd.get("boy") || "");
     const girlClientId = String(fd.get("girl") || "");
@@ -451,9 +456,10 @@ export function MatchScreen() {
         method: "POST",
         body: { boyClientId, girlClientId },
       });
-      setResult(JSON.stringify(body, null, 2));
+      setResult(body);
     } catch (err) {
       setError((err as ApiError).code || "match_failed");
+      setResult(null);
     }
   }
 
@@ -488,14 +494,15 @@ export function MatchScreen() {
             <button className="btn btn-primary" type="submit">
               Run match
             </button>
+            {result ? (
+              <button className="btn" type="button" onClick={() => window.print()}>
+                Print
+              </button>
+            ) : null}
           </div>
         </form>
         {error ? <p className="error">{error}</p> : null}
-        {result ? (
-          <pre className="report-pane" style={{ marginTop: 12, whiteSpace: "pre-wrap" }}>
-            {result}
-          </pre>
-        ) : null}
+        {result ? <ReportView live title="Match result" data={result} /> : null}
       </div>
     </div>
   );
@@ -740,37 +747,6 @@ export function UsageScreen() {
       </div>
     </div>
   );
-}
-
-function formatChartReport(kind: string, client: Client, body: Record<string, unknown>) {
-  const lines = [
-    `${kind.toUpperCase()} · ${client.name}`,
-    `Place: ${client.place || "—"} · DOB ${client.dob || "—"} · TOB ${client.tob || "—"}`,
-    "",
-  ];
-  if (kind === "kundli") {
-    const planets = (body.planets as { name?: string; sign?: string; degree?: string | number }[]) || [];
-    if (planets.length) {
-      lines.push("Planets");
-      for (const p of planets.slice(0, 12)) {
-        lines.push(`  ${p.name || "?"}: ${p.sign || ""} ${p.degree ?? ""}`.trimEnd());
-      }
-      lines.push("");
-    }
-  }
-  if (kind === "dosha") {
-    const items = (body.doshas as { name?: string; present?: boolean; description?: string }[]) || [];
-    if (items.length) {
-      lines.push("Doshas");
-      for (const d of items) {
-        lines.push(`  ${d.name || "?"}: ${d.present ? "Present" : "Clear"}${d.description ? ` — ${d.description}` : ""}`);
-      }
-      lines.push("");
-    }
-  }
-  lines.push("Raw");
-  lines.push(JSON.stringify(body, null, 2));
-  return lines.join("\n");
 }
 
 export function AgentFab() {

@@ -20,6 +20,7 @@ export function createUnavailableStore() {
     createClient: fail,
     getCalc: fail,
     setCalc: fail,
+    clearCalcCache: fail,
     recordUsage: fail,
     summarizeUsage: fail,
     getAppSettings: fail,

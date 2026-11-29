@@ -148,6 +148,10 @@ export function createMysqlStore(pool) {
         [cacheKey, provider, JSON.stringify(payload)],
       );
     },
+    async clearCalcCache() {
+      const [result] = await pool.query("DELETE FROM calc_cache");
+      return Number(result?.affectedRows || 0);
+    },
     async recordUsage({ userId, eventType, units = 1, meta = null }) {
       await pool.query(
         `INSERT INTO usage_events (user_id, event_type, units, meta_json) VALUES (?, ?, ?, ?)`,

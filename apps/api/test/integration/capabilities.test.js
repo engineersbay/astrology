@@ -138,4 +138,36 @@ test("capabilities + local numerology route", async () => {
     .set("Authorization", `Bearer ${token}`)
     .send({ date: "2026-01-01", lat: 19, lng: 72 });
   assert.equal(transit.status, 200);
+
+  const ruling = await request(app)
+    .post("/v1/calc/ruling")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ date: "2026-01-01" });
+  assert.equal(ruling.status, 200);
+
+  const tara = await request(app)
+    .post("/v1/calc/tara")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ clientId: client.id });
+  assert.equal(tara.status, 200);
+
+  const denied = await request(app)
+    .post("/v1/admin/maintenance/clear-cache")
+    .set("Authorization", `Bearer ${token}`)
+    .send({});
+  assert.equal(denied.status, 403);
+
+  const superadmin = await store.ensureUser({
+    email: "super@example.com",
+    name: "Super",
+    status: USER_STATUS.approved,
+    role: USER_ROLE.superadmin,
+  });
+  const superToken = signSession({ sub: superadmin.id, email: superadmin.email }, "test-secret");
+  const clear = await request(app)
+    .post("/v1/admin/maintenance/clear-cache")
+    .set("Authorization", `Bearer ${superToken}`)
+    .send({});
+  assert.equal(clear.status, 200);
+  assert.equal(clear.body.ok, true);
 });

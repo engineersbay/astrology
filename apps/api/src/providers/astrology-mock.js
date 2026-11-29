@@ -234,5 +234,30 @@ export function createMockAstrologyProvider() {
         suggestions: ["Meera", "Milan", "Mukta"],
       };
     },
+    async getRuling({ date, tz }) {
+      return {
+        provider: "mock",
+        type: "ruling",
+        date: date || new Date().toISOString().slice(0, 10),
+        tz: tz || "+05:30",
+        dayLord: "Moon",
+        horaLord: "Mercury",
+        weekday: "Monday",
+        notes: "Mock ruling kundli lords",
+      };
+    },
+    async getTara(birth) {
+      return {
+        provider: "mock",
+        type: "tara",
+        birth,
+        moonNakshatra: "Rohini",
+        pada: 2,
+        taras: [
+          { name: "Janma", nakshatra: "Rohini", index: 1, quality: "favorable" },
+          { name: "Vipat", nakshatra: "Ardra", index: 3, quality: "caution" },
+        ],
+      };
+    },
   };
 }

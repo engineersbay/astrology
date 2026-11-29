@@ -271,6 +271,16 @@ export function createApp({
   );
 
   app.post(
+    "/v1/admin/maintenance/clear-cache",
+    asyncRoute(async (req, res) => {
+      await requireSuperAdmin(req, config, store);
+      if (!store.available) throw new AppError(503, "database_unavailable");
+      const cleared = typeof store.clearCalcCache === "function" ? await store.clearCalcCache() : 0;
+      res.json({ ok: true, cleared });
+    }),
+  );
+
+  app.post(
     "/v1/admin/settings/test-astrology",
     asyncRoute(async (req, res) => {
       await requireSuperAdmin(req, config, store);
@@ -478,6 +488,15 @@ export function createApp({
   });
   calcRoute("/v1/calc/babynames", "babynames", async (provider, req) =>
     provider.getBabyNames({ nakshatra: req.body?.nakshatra, pada: req.body?.pada }),
+  );
+  calcRoute("/v1/calc/ruling", "ruling", async (provider, req) =>
+    provider.getRuling({
+      date: req.body?.date,
+      tz: req.body?.tz || "+05:30",
+    }),
+  );
+  calcRoute("/v1/calc/tara", "tara", async (provider, req, user) =>
+    provider.getTara(await resolveBirth(req.body, user, store)),
   );
 
   app.post(

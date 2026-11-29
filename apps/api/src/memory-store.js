@@ -145,6 +145,11 @@ export function createMemoryStore() {
     async setCalc(cacheKey, provider, payload) {
       calcCache.set(cacheKey, { provider, payload: structuredClone(payload) });
     },
+    async clearCalcCache() {
+      const cleared = calcCache.size;
+      calcCache.clear();
+      return cleared;
+    },
     async recordUsage({ userId, eventType, units = 1, meta = null }) {
       usageEvents.push({
         userId: Number(userId),
