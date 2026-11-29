@@ -10,10 +10,15 @@ export function createUnavailableStore() {
     close: fail,
     migrate: fail,
     ensureUser: fail,
+    registerPendingUser: fail,
     findUserByEmail: fail,
     findUserById: fail,
     touchGoogleSub: fail,
+    listUsers: fail,
+    setUserStatus: fail,
     listClients: fail,
     createClient: fail,
+    getCalc: fail,
+    setCalc: fail,
   };
 }

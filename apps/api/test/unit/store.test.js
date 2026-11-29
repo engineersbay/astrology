@@ -51,39 +51,88 @@ test("unavailable store rejects every operation", async () => {
     "close",
     "migrate",
     "ensureUser",
+    "registerPendingUser",
     "findUserByEmail",
     "findUserById",
     "touchGoogleSub",
+    "listUsers",
+    "setUserStatus",
     "listClients",
     "createClient",
+    "getCalc",
+    "setCalc",
   ]) {
     await assert.rejects(store[name](), /database_unavailable/);
   }
 });
 
 test("mysql store runs schema SQL and maps rows", async () => {
+  const existingCol = [[{ c: 1 }]];
   const pool = scripted([
+    [[]], // users table
+    [[]], // clients table
+    [[]], // calc_cache table
+    ...Array.from({ length: 2 }, () => existingCol), // user columns
+    ...Array.from({ length: 5 }, () => existingCol), // client columns
+    [{ affectedRows: 1 }],
+    [[{ id: 3, email: "a@example.com", name: "Asha", google_sub: null, status: "approved", role: "admin" }]],
     [[]],
+    [[{ id: 3, email: "a@example.com", name: "Asha", google_sub: "sub", status: "approved", role: "admin" }]],
+    [{ affectedRows: 1 }],
+    [
+      [
+        {
+          id: 9,
+          name: "Child",
+          place: "Pune",
+          notes: "n",
+          dob: "1990-01-01",
+          tob: "10:00:00",
+          lat: 18.5,
+          lng: 73.8,
+          tz: "+05:30",
+          created_at: "2026-01-01",
+        },
+      ],
+    ],
+    [{ insertId: 9 }],
+    [
+      [
+        {
+          id: 9,
+          name: "Child",
+          place: "Pune",
+          notes: "n",
+          dob: "",
+          tob: "",
+          lat: null,
+          lng: null,
+          tz: "+05:30",
+          created_at: "2026-01-01",
+        },
+      ],
+    ],
+    [{ affectedRows: 1 }],
+    [[{ id: 3, email: "a@example.com", name: "Asha", google_sub: "sub", status: "pending", role: "user" }]],
+    [[{ id: 3, email: "a@example.com", name: "Asha", google_sub: "sub", status: "pending", role: "user" }]],
+    [{ affectedRows: 1 }],
+    [[{ id: 3, email: "a@example.com", name: "Asha", google_sub: "sub", status: "approved", role: "user" }]],
     [[]],
     [{ affectedRows: 1 }],
-    [[{ id: 3, email: "a@example.com", name: "Asha", google_sub: null }]],
-    [[]],
-    [[{ id: 3, email: "a@example.com", name: "Asha", google_sub: "sub" }]],
-    [{ affectedRows: 1 }],
-    [[{ id: 9, name: "Child", place: "Pune", notes: "n", created_at: "2026-01-01" }]],
-    [[{ insertId: 9 }]],
-    [[{ id: 9, name: "Child", place: "Pune", notes: "n", created_at: "2026-01-01" }]],
+    [[{ payload_json: '{"ok":true}' }]],
+    [[{ payload_json: "{not-json" }]],
   ]);
   const store = createMysqlStore(pool);
   await store.migrate();
-  assert.equal(pool.calls.length, SCHEMA_STATEMENTS.length);
+  assert.equal(pool.calls.length, SCHEMA_STATEMENTS.length + 7);
   assert.match(pool.calls[0].sql, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(pool.calls[1].sql, /CREATE TABLE IF NOT EXISTS clients/);
+  assert.match(pool.calls[2].sql, /CREATE TABLE IF NOT EXISTS calc_cache/);
 
   const user = await store.ensureUser({ email: " A@Example.com ", name: "Asha" });
   assert.equal(user.email, "a@example.com");
   assert.equal(user.googleSub, null);
-  assert.match(pool.calls[2].sql, /ON DUPLICATE KEY UPDATE/);
+  assert.match(pool.calls[10].sql, /ON DUPLICATE KEY UPDATE/);
 
   assert.equal(await store.findUserByEmail("missing@example.com"), null);
   assert.equal((await store.findUserById(3)).googleSub, "sub");
@@ -93,6 +142,18 @@ test("mysql store runs schema SQL and maps rows", async () => {
   assert.equal(listed[0].createdAt, "2026-01-01");
   const created = await store.createClient(3, { name: "Child", place: "Pune", notes: "n" });
   assert.equal(created.id, 9);
+
+  const pending = await store.registerPendingUser({ email: "a@example.com", name: "Asha" });
+  assert.equal(pending.status, "pending");
+  const users = await store.listUsers();
+  assert.equal(users[0].email, "a@example.com");
+  const approved = await store.setUserStatus(3, "approved");
+  assert.equal(approved.status, "approved");
+  assert.equal(await store.getCalc("missing"), null);
+  await store.setCalc("k1", "mock", { ok: true });
+  assert.deepEqual(await store.getCalc("k1"), { ok: true });
+  assert.equal(await store.getCalc("bad"), null);
+
   await store.close();
   assert.equal(pool.calls.at(-1).end, true);
 });

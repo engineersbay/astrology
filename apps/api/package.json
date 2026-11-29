@@ -12,7 +12,7 @@
     "seed": "node src/seed.js",
     "test:unit": "node --test test/unit/*.test.js",
     "test:integration": "node --test test/integration/*.test.js",
-    "test:ci": "c8 --reporter=text --check-coverage --lines 90 --branches 85 --functions 90 --statements 90 --include 'src/**/*.js' --exclude 'src/index.js' --exclude 'src/migrate.js' --exclude 'src/seed.js' node --test test/unit/*.test.js test/integration/*.test.js"
+    "test:ci": "c8 --reporter=text --check-coverage --lines 95 --branches 85 --functions 95 --statements 95 --include 'src/**/*.js' --exclude 'src/index.js' --exclude 'src/migrate.js' --exclude 'src/seed.js' --exclude 'src/cli.js' --exclude 'src/direct-run.js' node --test test/unit/*.test.js test/integration/*.test.js"
   },
   "dependencies": {
     "express": "^4.21.2",

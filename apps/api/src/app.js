@@ -4,6 +4,13 @@ import { AppError } from "./errors.js";
 import { verifyGoogleIdToken } from "./google.js";
 import { parseClientInput, readIdToken } from "./input.js";
 import { signSession, verifySession } from "./tokens.js";
+import {
+  USER_STATUS,
+  authDenialCode,
+  displayNameFromEmail,
+  isAdmin,
+  isApproved,
+} from "./user-access.js";
 
 function asyncRoute(fn) {
   return (req, res, next) => {
@@ -20,14 +27,46 @@ function requireUser(req, config) {
   return claims;
 }
 
+async function requireApprovedUser(req, config, store) {
+  const auth = requireUser(req, config);
+  if (!store.available) throw new AppError(503, "database_unavailable");
+  const user = await store.findUserById(auth.sub);
+  if (!user || !isApproved(user)) throw new AppError(401, "unauthorized");
+  return user;
+}
+
+async function requireAdmin(req, config, store) {
+  const user = await requireApprovedUser(req, config, store);
+  if (!isAdmin(user)) throw new AppError(403, "admin_required");
+  return user;
+}
+
 function publicUser(user) {
-  return { id: user.id, email: user.email, name: user.name };
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    status: user.status,
+    role: user.role,
+  };
 }
 
 export function handleError(err, _req, res, next) {
   if (res.headersSent) return next(err);
   if (err instanceof AppError) {
     res.status(err.status).json({ error: err.code });
+    return;
+  }
+  if (err?.code === "prokerala_auth_failed" || err?.code === "prokerala_request_failed") {
+    res.status(502).json({ error: err.code });
+    return;
+  }
+  if (err?.code === "azure_openai_failed") {
+    res.status(502).json({ error: err.code });
+    return;
+  }
+  if (err?.code === "birth_required" || err?.code === "coordinates_required") {
+    res.status(400).json({ error: err.code });
     return;
   }
   if (err.type === "entity.parse.failed") {
@@ -37,14 +76,19 @@ export function handleError(err, _req, res, next) {
   res.status(500).json({ error: "internal" });
 }
 
-export function createApp({ config, store, fetchImpl = fetch }) {
+export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) {
   const app = express();
   app.disable("x-powered-by");
   app.use(createCorsMiddleware(config.corsOrigins));
-  app.use(express.json({ limit: "100kb" }));
+  app.use(express.json({ limit: "200kb" }));
 
   app.get("/health", (_req, res) => {
-    res.json({ ok: true, service: config.serviceName });
+    res.json({
+      ok: true,
+      service: config.serviceName,
+      astrology: astrology?.name || "none",
+      llm: llm?.name || "none",
+    });
   });
 
   app.post(
@@ -61,8 +105,18 @@ export function createApp({ config, store, fetchImpl = fetch }) {
         fetchImpl,
         config.googleTokeninfoUrl,
       );
-      const user = await store.findUserByEmail(claims.email);
-      if (!user) throw new AppError(403, "not_onboarded");
+
+      let user = await store.findUserByEmail(claims.email);
+      if (!user) {
+        user = await store.registerPendingUser({
+          email: claims.email,
+          name: displayNameFromEmail(claims.email),
+        });
+      }
+
+      const denial = authDenialCode(user);
+      if (denial) throw new AppError(403, denial);
+
       await store.touchGoogleSub(user.id, claims.sub);
       const token = signSession({ sub: user.id, email: user.email }, config.authSecret);
       res.json({ token, user: publicUser(user) });
@@ -72,10 +126,7 @@ export function createApp({ config, store, fetchImpl = fetch }) {
   app.get(
     "/v1/me",
     asyncRoute(async (req, res) => {
-      const auth = requireUser(req, config);
-      if (!store.available) throw new AppError(503, "database_unavailable");
-      const user = await store.findUserById(auth.sub);
-      if (!user) throw new AppError(401, "unauthorized");
+      const user = await requireApprovedUser(req, config, store);
       res.json({ user: publicUser(user) });
     }),
   );
@@ -83,9 +134,8 @@ export function createApp({ config, store, fetchImpl = fetch }) {
   app.get(
     "/v1/clients",
     asyncRoute(async (req, res) => {
-      const auth = requireUser(req, config);
-      if (!store.available) throw new AppError(503, "database_unavailable");
-      const clients = await store.listClients(auth.sub);
+      const user = await requireApprovedUser(req, config, store);
+      const clients = await store.listClients(user.id);
       res.json({ clients });
     }),
   );
@@ -93,16 +143,152 @@ export function createApp({ config, store, fetchImpl = fetch }) {
   app.post(
     "/v1/clients",
     asyncRoute(async (req, res) => {
-      const auth = requireUser(req, config);
-      if (!store.available) throw new AppError(503, "database_unavailable");
+      const user = await requireApprovedUser(req, config, store);
       const parsed = parseClientInput(req.body);
       if (parsed.error) throw new AppError(400, parsed.error);
-      const client = await store.createClient(auth.sub, parsed.value);
+      const client = await store.createClient(user.id, parsed.value);
       res.status(201).json({ client });
     }),
   );
 
-  app.use(handleError);
+  app.get(
+    "/v1/admin/users",
+    asyncRoute(async (req, res) => {
+      await requireAdmin(req, config, store);
+      const users = await store.listUsers();
+      res.json({ users: users.map(publicUser) });
+    }),
+  );
 
+  app.post(
+    "/v1/admin/users/:id/approve",
+    asyncRoute(async (req, res) => {
+      await requireAdmin(req, config, store);
+      const updated = await store.setUserStatus(req.params.id, USER_STATUS.approved);
+      if (!updated) throw new AppError(404, "user_not_found");
+      res.json({ user: publicUser(updated) });
+    }),
+  );
+
+  app.post(
+    "/v1/admin/users/:id/reject",
+    asyncRoute(async (req, res) => {
+      await requireAdmin(req, config, store);
+      const updated = await store.setUserStatus(req.params.id, USER_STATUS.rejected);
+      if (!updated) throw new AppError(404, "user_not_found");
+      res.json({ user: publicUser(updated) });
+    }),
+  );
+
+  if (astrology) {
+    app.post(
+      "/v1/charts/kundli",
+      asyncRoute(async (req, res) => {
+        const user = await requireApprovedUser(req, config, store);
+        const birth = await resolveBirth(req.body, user, store);
+        const result = await astrology.getKundli(birth);
+        res.json(result);
+      }),
+    );
+
+    app.post(
+      "/v1/charts/dosha",
+      asyncRoute(async (req, res) => {
+        const user = await requireApprovedUser(req, config, store);
+        const birth = await resolveBirth(req.body, user, store);
+        const result = await astrology.getDosha(birth);
+        res.json(result);
+      }),
+    );
+
+    app.post(
+      "/v1/match",
+      asyncRoute(async (req, res) => {
+        const user = await requireApprovedUser(req, config, store);
+        const a = await resolveBirth(
+          { clientId: req.body?.boyClientId, ...(req.body?.boy || {}) },
+          user,
+          store,
+        );
+        const b = await resolveBirth(
+          { clientId: req.body?.girlClientId, ...(req.body?.girl || {}) },
+          user,
+          store,
+        );
+        const result = await astrology.getMatch(a, b);
+        res.json(result);
+      }),
+    );
+
+    app.get(
+      "/v1/panchang",
+      asyncRoute(async (req, res) => {
+        await requireApprovedUser(req, config, store);
+        const result = await astrology.getPanchang({
+          date: req.query.date,
+          lat: Number(req.query.lat),
+          lng: Number(req.query.lng),
+          tz: req.query.tz || "+05:30",
+        });
+        res.json(result);
+      }),
+    );
+  }
+
+  if (llm) {
+    app.post(
+      "/v1/agent/chat",
+      asyncRoute(async (req, res) => {
+        const user = await requireApprovedUser(req, config, store);
+        const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+        const result = await llm.chatWithTools({
+          user,
+          messages,
+          language: req.body?.language || "en",
+          astrology,
+          store,
+        });
+        res.json(result);
+      }),
+    );
+  }
+
+  app.use(handleError);
   return app;
+}
+
+async function resolveBirth(body, user, store) {
+  if (body?.clientId) {
+    const clients = await store.listClients(user.id);
+    const client = clients.find((c) => String(c.id) === String(body.clientId));
+    if (!client) throw new AppError(404, "client_not_found");
+    return birthFromClient(client);
+  }
+  if (body?.dob && body?.tob) {
+    return {
+      name: body.name || "Client",
+      dob: body.dob,
+      tob: body.tob,
+      lat: Number(body.lat),
+      lng: Number(body.lng),
+      tz: body.tz || "+05:30",
+      ayanamsa: body.ayanamsa || "lahiri",
+      place: body.place || "",
+    };
+  }
+  throw new AppError(400, "birth_required");
+}
+
+function birthFromClient(client) {
+  if (!client.dob || !client.tob) throw new AppError(400, "birth_required");
+  return {
+    name: client.name,
+    dob: client.dob,
+    tob: client.tob,
+    lat: Number(client.lat ?? 19.076),
+    lng: Number(client.lng ?? 72.8777),
+    tz: client.tz || "+05:30",
+    ayanamsa: "lahiri",
+    place: client.place || "",
+  };
 }

@@ -61,7 +61,14 @@ Do not add `onrender.com` as a branding authorised domain.
 
 API: `DATABASE_URL`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN` (`https://astro-office.engineersbay.in,https://astro-office.onrender.com`), `SEED_USER_EMAIL`.
 
+Optional live providers (default mock until set):
+
+- `ASTROLOGY_PROVIDER=prokerala` + `PROKERALA_CLIENT_ID` / `PROKERALA_CLIENT_SECRET`
+- `LLM_PROVIDER=azure` + `AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_API_KEY` / `AZURE_OPENAI_DEPLOYMENT`
+
 Static: `VITE_API_URL=https://astro-office-api.onrender.com`, `VITE_GOOGLE_CLIENT_ID` = Web client ID.
+
+On boot the API migrates schema (users status/role, client geo, `calc_cache`) and seeds `SEED_USER_EMAIL` as approved admin. New Google users stay `pending` until approved in the Users screen.
 
 ## Local
 

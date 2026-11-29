@@ -1,6 +1,8 @@
 import { loadConfig } from "./config.js";
 import { createApp } from "./app.js";
 import { openStore } from "./open-store.js";
+import { createAstrologyProvider } from "./providers/astrology.js";
+import { createLlmProvider } from "./providers/llm.js";
 import { seedPreview } from "./seed-preview.js";
 
 export { openStore } from "./open-store.js";
@@ -8,8 +10,10 @@ export { openStore } from "./open-store.js";
 export function buildServer(env = process.env, fetchImpl = globalThis.fetch) {
   const config = loadConfig(env);
   const store = openStore(config.databaseUrl);
-  const app = createApp({ config, store, fetchImpl });
-  return { app, config, store };
+  const astrology = createAstrologyProvider(config, store, fetchImpl);
+  const llm = createLlmProvider(config, fetchImpl);
+  const app = createApp({ config, store, fetchImpl, astrology, llm });
+  return { app, config, store, astrology, llm };
 }
 
 export async function prepareLocalMemory(config, store) {

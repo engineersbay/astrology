@@ -21,5 +21,13 @@ export function loadConfig(env = process.env) {
     seedUserEmail: String(env.SEED_USER_EMAIL || "").trim().toLowerCase(),
     seedUserName: env.SEED_USER_NAME || "Preview astrologer",
     serviceName: "astro-office-api",
+    astrologyProvider: String(env.ASTROLOGY_PROVIDER || "mock").toLowerCase(),
+    prokeralaClientId: env.PROKERALA_CLIENT_ID || "",
+    prokeralaClientSecret: env.PROKERALA_CLIENT_SECRET || "",
+    llmProvider: String(env.LLM_PROVIDER || "mock").toLowerCase(),
+    azureOpenAiEndpoint: env.AZURE_OPENAI_ENDPOINT || "",
+    azureOpenAiApiKey: env.AZURE_OPENAI_API_KEY || "",
+    azureOpenAiDeployment: env.AZURE_OPENAI_DEPLOYMENT || "gpt-4.1-mini",
+    azureOpenAiApiVersion: env.AZURE_OPENAI_API_VERSION || "2024-10-21",
   };
 }

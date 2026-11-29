@@ -170,13 +170,24 @@ test("input parsers trim and reject empty or oversized values", () => {
   assert.deepEqual(readIdToken({}), { error: "id_token_required" });
   assert.deepEqual(readIdToken({ idToken: 1 }), { error: "id_token_required" });
   assert.deepEqual(parseClientInput({ name: "  Asha  ", place: " Pune ", notes: " n " }), {
-    value: { name: "Asha", place: "Pune", notes: "n" },
+    value: {
+      name: "Asha",
+      place: "Pune",
+      notes: "n",
+      dob: "",
+      tob: "",
+      lat: null,
+      lng: null,
+      tz: "+05:30",
+    },
   });
   assert.equal(parseClientInput({}).error, "name_required");
   assert.equal(parseClientInput({ name: "x".repeat(256) }).error, "name_too_long");
   assert.equal(parseClientInput({ name: "A", place: "p".repeat(256) }).error, "place_too_long");
   assert.equal(parseClientInput({ name: "A", notes: "n".repeat(2001) }).error, "notes_too_long");
   assert.equal(parseClientInput({ name: "A", place: 4, notes: 5 }).value.place, "");
+  assert.equal(parseClientInput({ name: "A", dob: "d".repeat(33) }).error, "dob_too_long");
+  assert.equal(parseClientInput({ name: "A", lng: "x" }).error, "lng_invalid");
 });
 
 test("loadEnvFile fills missing keys and leaves existing ones", () => {

@@ -3,6 +3,8 @@ export const USER_TABLE_SQL = `CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(255) NOT NULL,
   name VARCHAR(255) NOT NULL,
   google_sub VARCHAR(255) NULL,
+  status VARCHAR(32) NOT NULL DEFAULT 'pending',
+  role VARCHAR(32) NOT NULL DEFAULT 'user',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY users_email (email)
 )`;
@@ -13,8 +15,54 @@ export const CLIENT_TABLE_SQL = `CREATE TABLE IF NOT EXISTS clients (
   name VARCHAR(255) NOT NULL,
   place VARCHAR(255) NOT NULL DEFAULT '',
   notes VARCHAR(2000) NOT NULL DEFAULT '',
+  dob VARCHAR(32) NOT NULL DEFAULT '',
+  tob VARCHAR(32) NOT NULL DEFAULT '',
+  lat DOUBLE NULL,
+  lng DOUBLE NULL,
+  tz VARCHAR(16) NOT NULL DEFAULT '+05:30',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY clients_user (user_id)
 )`;
 
-export const SCHEMA_STATEMENTS = [USER_TABLE_SQL, CLIENT_TABLE_SQL];
+export const CALC_CACHE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS calc_cache (
+  cache_key VARCHAR(512) NOT NULL PRIMARY KEY,
+  provider VARCHAR(64) NOT NULL,
+  payload_json LONGTEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+)`;
+
+export const SCHEMA_STATEMENTS = [USER_TABLE_SQL, CLIENT_TABLE_SQL, CALC_CACHE_TABLE_SQL];
+
+export const USER_COLUMN_MIGRATIONS = [
+  { column: "status", definition: "VARCHAR(32) NOT NULL DEFAULT 'pending'" },
+  { column: "role", definition: "VARCHAR(32) NOT NULL DEFAULT 'user'" },
+];
+
+export const CLIENT_COLUMN_MIGRATIONS = [
+  { column: "dob", definition: "VARCHAR(32) NOT NULL DEFAULT ''" },
+  { column: "tob", definition: "VARCHAR(32) NOT NULL DEFAULT ''" },
+  { column: "lat", definition: "DOUBLE NULL" },
+  { column: "lng", definition: "DOUBLE NULL" },
+  { column: "tz", definition: "VARCHAR(16) NOT NULL DEFAULT '+05:30'" },
+];
+
+async function ensureColumns(query, table, migrations) {
+  for (const item of migrations) {
+    const [rows] = await query(
+      `SELECT COUNT(*) AS c FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+      [table, item.column],
+    );
+    if (Number(rows[0]?.c || 0) === 0) {
+      await query(`ALTER TABLE ${table} ADD COLUMN ${item.column} ${item.definition}`);
+    }
+  }
+}
+
+export async function ensureUserColumns(query) {
+  await ensureColumns(query, "users", USER_COLUMN_MIGRATIONS);
+}
+
+export async function ensureClientColumns(query) {
+  await ensureColumns(query, "clients", CLIENT_COLUMN_MIGRATIONS);
+}

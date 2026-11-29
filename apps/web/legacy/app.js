@@ -151,9 +151,25 @@
     } catch (_) {}
   }
 
+  function setMobileNav(open) {
+    const shell = document.getElementById("proto-shell");
+    const backdrop = document.getElementById("nav-backdrop");
+    const toggle = document.getElementById("nav-toggle");
+    if (!shell) return;
+    shell.classList.toggle("nav-open", !!open);
+    if (backdrop) backdrop.hidden = !open;
+    if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    document.body.style.overflow = open ? "hidden" : "";
+  }
+
+  function closeMobileNav() {
+    setMobileNav(false);
+  }
+
   function go(screen, opts = {}) {
     if (!state.loggedIn && screen !== "login") {
       state.screen = "login";
+      closeMobileNav();
       render();
       return;
     }
@@ -167,6 +183,7 @@
       state.customReportTitle = opts.customTitle || "Generated Report";
       state.reportMode = "custom";
     }
+    closeMobileNav();
     render();
   }
 
@@ -1389,6 +1406,21 @@
       toast(t("savedDb"));
     },
   };
+
+  const navToggle = document.getElementById("nav-toggle");
+  if (navToggle) {
+    navToggle.addEventListener("click", () => {
+      const shell = document.getElementById("proto-shell");
+      setMobileNav(!shell?.classList.contains("nav-open"));
+    });
+  }
+  const navClose = document.getElementById("nav-close");
+  if (navClose) navClose.addEventListener("click", closeMobileNav);
+  const navBackdrop = document.getElementById("nav-backdrop");
+  if (navBackdrop) navBackdrop.addEventListener("click", closeMobileNav);
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 860) closeMobileNav();
+  });
 
   render();
 })();

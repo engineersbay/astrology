@@ -1,6 +1,7 @@
 import mysql from "mysql2/promise";
 import { connectionConfig } from "./connection-config.js";
-import { SCHEMA_STATEMENTS } from "./schema.js";
+import { SCHEMA_STATEMENTS, ensureClientColumns, ensureUserColumns } from "./schema.js";
+import { USER_ROLE, USER_STATUS } from "./user-access.js";
 
 function mapUser(row) {
   if (!row) return null;
@@ -9,6 +10,8 @@ function mapUser(row) {
     email: row.email,
     name: row.name,
     googleSub: row.google_sub ?? null,
+    status: row.status || USER_STATUS.pending,
+    role: row.role || USER_ROLE.user,
   };
 }
 
@@ -16,11 +19,19 @@ function mapClient(row) {
   return {
     id: Number(row.id),
     name: row.name,
-    place: row.place,
-    notes: row.notes,
+    place: row.place || "",
+    notes: row.notes || "",
+    dob: row.dob || "",
+    tob: row.tob || "",
+    lat: row.lat == null ? null : Number(row.lat),
+    lng: row.lng == null ? null : Number(row.lng),
+    tz: row.tz || "+05:30",
     createdAt: row.created_at ?? null,
   };
 }
+
+const USER_SELECT = "SELECT id, email, name, google_sub, status, role FROM users";
+const CLIENT_SELECT = "SELECT id, name, place, notes, dob, tob, lat, lng, tz, created_at FROM clients";
 
 export function openMysqlPool(databaseUrl, createPool = mysql.createPool) {
   return createPool(connectionConfig(databaseUrl));
@@ -37,54 +48,92 @@ export function createMysqlStore(pool) {
       for (const statement of SCHEMA_STATEMENTS) {
         await pool.query(statement);
       }
+      await ensureUserColumns((sql, params) => pool.query(sql, params));
+      await ensureClientColumns((sql, params) => pool.query(sql, params));
     },
-    async ensureUser({ email, name }) {
+    async ensureUser({ email, name, status = USER_STATUS.approved, role = USER_ROLE.user }) {
       const normalized = String(email || "").trim().toLowerCase();
       await pool.query(
-        "INSERT INTO users (email, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)",
-        [normalized, name],
+        `INSERT INTO users (email, name, status, role) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), status = VALUES(status), role = VALUES(role)`,
+        [normalized, name, status, role],
       );
-      const [rows] = await pool.query(
-        "SELECT id, email, name, google_sub FROM users WHERE email = ? LIMIT 1",
-        [normalized],
+      const [rows] = await pool.query(`${USER_SELECT} WHERE email = ? LIMIT 1`, [normalized]);
+      return mapUser(rows[0]);
+    },
+    async registerPendingUser({ email, name }) {
+      const normalized = String(email || "").trim().toLowerCase();
+      await pool.query(
+        `INSERT INTO users (email, name, status, role) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name = IF(status = 'approved', name, VALUES(name))`,
+        [normalized, name, USER_STATUS.pending, USER_ROLE.user],
       );
+      const [rows] = await pool.query(`${USER_SELECT} WHERE email = ? LIMIT 1`, [normalized]);
       return mapUser(rows[0]);
     },
     async findUserByEmail(email) {
       const normalized = String(email || "").trim().toLowerCase();
-      const [rows] = await pool.query(
-        "SELECT id, email, name, google_sub FROM users WHERE email = ? LIMIT 1",
-        [normalized],
-      );
+      const [rows] = await pool.query(`${USER_SELECT} WHERE email = ? LIMIT 1`, [normalized]);
       return mapUser(rows[0]);
     },
     async findUserById(id) {
-      const [rows] = await pool.query(
-        "SELECT id, email, name, google_sub FROM users WHERE id = ? LIMIT 1",
-        [Number(id)],
-      );
+      const [rows] = await pool.query(`${USER_SELECT} WHERE id = ? LIMIT 1`, [Number(id)]);
       return mapUser(rows[0]);
     },
     async touchGoogleSub(id, sub) {
       await pool.query("UPDATE users SET google_sub = ? WHERE id = ?", [sub, Number(id)]);
     },
+    async listUsers() {
+      const [rows] = await pool.query(`${USER_SELECT} ORDER BY id DESC`);
+      return rows.map(mapUser);
+    },
+    async setUserStatus(id, status) {
+      await pool.query("UPDATE users SET status = ? WHERE id = ?", [status, Number(id)]);
+      return this.findUserById(id);
+    },
     async listClients(userId) {
-      const [rows] = await pool.query(
-        "SELECT id, name, place, notes, created_at FROM clients WHERE user_id = ? ORDER BY id DESC",
-        [Number(userId)],
-      );
+      const [rows] = await pool.query(`${CLIENT_SELECT} WHERE user_id = ? ORDER BY id DESC`, [
+        Number(userId),
+      ]);
       return rows.map(mapClient);
     },
     async createClient(userId, input) {
       const [result] = await pool.query(
-        "INSERT INTO clients (user_id, name, place, notes) VALUES (?, ?, ?, ?)",
-        [Number(userId), input.name, input.place, input.notes],
+        `INSERT INTO clients (user_id, name, place, notes, dob, tob, lat, lng, tz)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          Number(userId),
+          input.name,
+          input.place || "",
+          input.notes || "",
+          input.dob || "",
+          input.tob || "",
+          input.lat,
+          input.lng,
+          input.tz || "+05:30",
+        ],
       );
-      const [rows] = await pool.query(
-        "SELECT id, name, place, notes, created_at FROM clients WHERE id = ? LIMIT 1",
-        [result.insertId],
-      );
+      const [rows] = await pool.query(`${CLIENT_SELECT} WHERE id = ? LIMIT 1`, [result.insertId]);
       return mapClient(rows[0]);
+    },
+    async getCalc(cacheKey) {
+      const [rows] = await pool.query(
+        "SELECT payload_json FROM calc_cache WHERE cache_key = ? LIMIT 1",
+        [cacheKey],
+      );
+      if (!rows[0]) return null;
+      try {
+        return JSON.parse(rows[0].payload_json);
+      } catch {
+        return null;
+      }
+    },
+    async setCalc(cacheKey, provider, payload) {
+      await pool.query(
+        `INSERT INTO calc_cache (cache_key, provider, payload_json) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE provider = VALUES(provider), payload_json = VALUES(payload_json), created_at = CURRENT_TIMESTAMP`,
+        [cacheKey, provider, JSON.stringify(payload)],
+      );
     },
   };
 }
