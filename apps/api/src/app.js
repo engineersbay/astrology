@@ -69,8 +69,16 @@ export function handleError(err, _req, res, next) {
     res.status(err.status).json({ error: err.code });
     return;
   }
-  if (err?.code === "prokerala_auth_failed" || err?.code === "prokerala_request_failed") {
+  if (
+    err?.code === "prokerala_auth_failed" ||
+    err?.code === "prokerala_request_failed" ||
+    err?.code === "astrologyapi_request_failed"
+  ) {
     res.status(502).json({ error: err.code });
+    return;
+  }
+  if (err?.code === "capability_unsupported") {
+    res.status(501).json({ error: err.code, capability: err.capability });
     return;
   }
   if (err?.code === "azure_openai_failed") {
@@ -112,9 +120,23 @@ export function createApp({
       ok: true,
       service: config.serviceName,
       astrology: a?.name || "none",
+      astrologyVendors: a?.adapters || [],
       llm: l?.name || "none",
     });
   });
+
+  app.get(
+    "/v1/astrology/capabilities",
+    asyncRoute(async (req, res) => {
+      await requireApprovedUser(req, config, store);
+      const provider = getAstrology();
+      const capabilities = provider?.getCapabilities?.() || provider?.capabilities || {};
+      res.json({
+        vendors: provider?.adapters || [provider?.name].filter(Boolean),
+        capabilities,
+      });
+    }),
+  );
 
   app.post(
     "/v1/auth/google",
@@ -358,6 +380,85 @@ export function createApp({
     }),
   );
 
+  function calcRoute(path, eventType, runner) {
+    app.post(
+      path,
+      asyncRoute(async (req, res) => {
+        const user = await requireApprovedUser(req, config, store);
+        const provider = getAstrology();
+        if (!provider) throw new AppError(503, "astrology_unavailable");
+        const result = await runner(provider, req, user);
+        await recordUsageSafe(store, { userId: user.id, eventType });
+        res.json(result);
+      }),
+    );
+  }
+
+  calcRoute("/v1/calc/dasha", "chart_dasha", async (provider, req, user) =>
+    provider.getDasha(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/ashtakvarga", "chart_ashtakvarga", async (provider, req, user) =>
+    provider.getAshtakvarga(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/shodash", "chart_shodash", async (provider, req, user) =>
+    provider.getShodash(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/bhava", "chart_bhava", async (provider, req, user) =>
+    provider.getBhava(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/muhurt", "muhurt", async (provider, req) =>
+    provider.getMuhurt({
+      date: req.body?.date,
+      lat: Number(req.body?.lat ?? 19.076),
+      lng: Number(req.body?.lng ?? 72.8777),
+      tz: req.body?.tz || "+05:30",
+      event: req.body?.event,
+    }),
+  );
+  calcRoute("/v1/calc/transit", "transit", async (provider, req) =>
+    provider.getTransit({
+      date: req.body?.date,
+      lat: Number(req.body?.lat ?? 19.076),
+      lng: Number(req.body?.lng ?? 72.8777),
+      tz: req.body?.tz || "+05:30",
+    }),
+  );
+  calcRoute("/v1/calc/gemstones", "gemstones", async (provider, req, user) =>
+    provider.getGemSuggestion(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/numerology", "numerology", async (provider, req, user) => {
+    const birth = req.body?.clientId ? await resolveBirth(req.body, user, store) : null;
+    return provider.getNumerology({
+      name: req.body?.name || birth?.name,
+      dob: req.body?.dob || birth?.dob,
+    });
+  });
+  calcRoute("/v1/calc/lalkitab", "lalkitab", async (provider, req, user) =>
+    provider.getLalKitab(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/kp/prashna", "kp_prashna", async (provider, req, user) => {
+    const birth = req.body?.clientId || (req.body?.dob && req.body?.tob)
+      ? await resolveBirth(req.body, user, store)
+      : null;
+    return provider.getKpPrashna({ number: req.body?.number, birth });
+  });
+  calcRoute("/v1/calc/kp/cusps", "kp_cusps", async (provider, req, user) =>
+    provider.getKpCusps(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/kp/predictions", "kp_predictions", async (provider, req, user) =>
+    provider.getKpPredictions(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/biorhythm", "biorhythm", async (provider, req, user) => {
+    const birth = req.body?.clientId ? await resolveBirth(req.body, user, store) : null;
+    return provider.getBiorhythm({
+      dob: req.body?.dob || birth?.dob,
+      date: req.body?.date,
+    });
+  });
+  calcRoute("/v1/calc/babynames", "babynames", async (provider, req) =>
+    provider.getBabyNames({ nakshatra: req.body?.nakshatra, pada: req.body?.pada }),
+  );
+
   app.post(
     "/v1/agent/chat",
     asyncRoute(async (req, res) => {
@@ -423,7 +524,7 @@ function birthFromClient(client) {
     lat: Number(client.lat ?? 19.076),
     lng: Number(client.lng ?? 72.8777),
     tz: client.tz || "+05:30",
-    ayanamsa: "lahiri",
+    ayanamsa: client.ayanamsa || "lahiri",
     place: client.place || "",
   };
 }

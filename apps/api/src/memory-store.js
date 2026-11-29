@@ -31,6 +31,12 @@ export function createMemoryStore() {
       lat: client.lat,
       lng: client.lng,
       tz: client.tz || "+05:30",
+      gender: client.gender || "",
+      fatherName: client.fatherName || "",
+      motherName: client.motherName || "",
+      chartStyle: client.chartStyle || "north",
+      ayanamsa: client.ayanamsa || "lahiri",
+      groupName: client.groupName || "",
       createdAt: client.createdAt,
     };
   }
@@ -121,6 +127,12 @@ export function createMemoryStore() {
         lat: input.lat ?? null,
         lng: input.lng ?? null,
         tz: input.tz || "+05:30",
+        gender: input.gender || "",
+        fatherName: input.fatherName || "",
+        motherName: input.motherName || "",
+        chartStyle: input.chartStyle || "north",
+        ayanamsa: input.ayanamsa || "lahiri",
+        groupName: input.groupName || "",
         createdAt: new Date().toISOString(),
       };
       clients.push(client);

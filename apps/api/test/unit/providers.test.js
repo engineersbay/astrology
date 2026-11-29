@@ -309,9 +309,9 @@ test("caching provider validates birth and schema can add missing columns", asyn
   const { handleError } = await import("../../src/app.js");
   const store = createMemoryStore();
   const cached = createCachingAstrologyProvider(createMockAstrologyProvider(), store);
-  await assert.rejects(() => cached.getKundli({ ...birth, dob: "" }), /birth_required/);
+  await assert.rejects(async () => cached.getKundli({ ...birth, dob: "" }), /birth_required/);
   await assert.rejects(
-    () => cached.getKundli({ ...birth, lat: Number.NaN }),
+    async () => cached.getKundli({ ...birth, lat: Number.NaN }),
     /coordinates_required/,
   );
 

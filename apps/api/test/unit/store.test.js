@@ -95,7 +95,7 @@ test("mysql store runs schema SQL and maps rows", async () => {
     [[]], // usage_events table
     [[]], // app_settings table
     ...Array.from({ length: 2 }, () => existingCol), // user columns
-    ...Array.from({ length: 5 }, () => existingCol), // client columns
+    ...Array.from({ length: 11 }, () => existingCol), // client columns
     [{ affectedRows: 1 }],
     [[{ id: 3, email: "a@example.com", name: "Asha", google_sub: null, status: "approved", role: "admin" }]],
     [[]],
@@ -150,7 +150,7 @@ test("mysql store runs schema SQL and maps rows", async () => {
   ]);
   const store = createMysqlStore(pool);
   await store.migrate();
-  assert.equal(pool.calls.length, SCHEMA_STATEMENTS.length + 7);
+  assert.equal(pool.calls.length, SCHEMA_STATEMENTS.length + 13);
   assert.match(pool.calls[0].sql, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(pool.calls[1].sql, /CREATE TABLE IF NOT EXISTS clients/);
   assert.match(pool.calls[2].sql, /CREATE TABLE IF NOT EXISTS calc_cache/);
@@ -160,7 +160,7 @@ test("mysql store runs schema SQL and maps rows", async () => {
   const user = await store.ensureUser({ email: " A@Example.com ", name: "Asha" });
   assert.equal(user.email, "a@example.com");
   assert.equal(user.googleSub, null);
-  assert.match(pool.calls[12].sql, /ON DUPLICATE KEY UPDATE/);
+  assert.match(pool.calls[18].sql, /ON DUPLICATE KEY UPDATE/);
 
   assert.equal(await store.findUserByEmail("missing@example.com"), null);
   assert.equal((await store.findUserById(3)).googleSub, "sub");

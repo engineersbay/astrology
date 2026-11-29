@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, googleClientId, hasApi, setToken, type ApiError, type Client, type User } from "./api";
 import { isStaff, useAuth } from "./auth";
+import { loadCapabilities, screenIsLive, type CapInfo } from "./capabilities";
 import { useLang } from "./i18n";
 import { DASHBOARD_GROUPS, LIVE_SCREEN_IDS } from "./nav";
 
@@ -120,6 +121,11 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
   const { user, clients } = useAuth();
   const { t, screenLabel, groupLabel } = useLang();
   const staff = isStaff(user?.role);
+  const [capabilities, setCapabilities] = useState<Record<string, CapInfo>>({});
+
+  useEffect(() => {
+    void loadCapabilities().then((c) => setCapabilities(c.capabilities));
+  }, []);
 
   const agents = [
     ["horoscopes", t("kundliAgent"), t("kundliAgentBlurb")],
@@ -163,7 +169,11 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
               {items.map((item) => (
                 <button key={item.id} type="button" className="module-tile" onClick={() => onNavigate(item.screen)}>
                   <strong>{screenLabel(item.screen)}</strong>
-                  <span className="muted">{LIVE_SCREEN_IDS.has(item.screen) ? t("live") : t("previewMock")}</span>
+                  <span className="muted">
+                    {LIVE_SCREEN_IDS.has(item.screen) || screenIsLive(item.screen, capabilities)
+                      ? t("live")
+                      : t("previewMock")}
+                  </span>
                 </button>
               ))}
             </div>
@@ -198,6 +208,12 @@ export function HoroscopesScreen() {
       lat: fd.get("lat") ? Number(fd.get("lat")) : null,
       lng: fd.get("lng") ? Number(fd.get("lng")) : null,
       tz: String(fd.get("tz") || "+05:30"),
+      gender: String(fd.get("gender") || ""),
+      fatherName: String(fd.get("father") || ""),
+      motherName: String(fd.get("mother") || ""),
+      chartStyle: String(fd.get("chartStyle") || "north"),
+      ayanamsa: String(fd.get("ayanamsa") || "lahiri"),
+      groupName: String(fd.get("group") || ""),
     };
     try {
       const body = await api<{ client: Client }>("/v1/clients", { method: "POST", body: payload });
@@ -233,14 +249,14 @@ export function HoroscopesScreen() {
           <div className="panel-title">
             <h2>Horoscopes</h2>
           </div>
-          <form onSubmit={onSave} className="form-grid">
+          <form key={selected?.id ?? "new"} onSubmit={onSave} className="form-grid">
             <div className="field">
               <label>Name</label>
               <input name="name" required defaultValue={selected?.name || ""} />
             </div>
             <div className="field">
               <label>Gender</label>
-              <select name="gender" defaultValue="unspecified">
+              <select name="gender" defaultValue={selected?.gender || "unspecified"}>
                 <option value="unspecified">Unspecified</option>
                 <option value="male">Male</option>
                 <option value="female">Female</option>
@@ -252,7 +268,7 @@ export function HoroscopesScreen() {
             </div>
             <div className="field">
               <label>Chart style</label>
-              <select name="chartStyle" defaultValue="north">
+              <select name="chartStyle" defaultValue={selected?.chartStyle || "north"}>
                 <option value="north">North Indian</option>
                 <option value="south">South Indian</option>
                 <option value="east">East Indian</option>
@@ -280,7 +296,7 @@ export function HoroscopesScreen() {
             </div>
             <div className="field">
               <label>Ayanamsa</label>
-              <select name="ayanamsa" defaultValue="lahiri">
+              <select name="ayanamsa" defaultValue={selected?.ayanamsa || "lahiri"}>
                 <option value="lahiri">Lahiri</option>
                 <option value="raman">Raman</option>
                 <option value="kp">KP</option>
@@ -288,15 +304,15 @@ export function HoroscopesScreen() {
             </div>
             <div className="field">
               <label>Father</label>
-              <input name="father" placeholder="Optional" />
+              <input name="father" placeholder="Optional" defaultValue={selected?.fatherName || ""} />
             </div>
             <div className="field">
               <label>Mother</label>
-              <input name="mother" placeholder="Optional" />
+              <input name="mother" placeholder="Optional" defaultValue={selected?.motherName || ""} />
             </div>
             <div className="field">
               <label>Group</label>
-              <input name="group" placeholder="e.g. Family / VIP" />
+              <input name="group" placeholder="e.g. Family / VIP" defaultValue={selected?.groupName || ""} />
             </div>
             <div className="field span-2">
               <label>Notes</label>

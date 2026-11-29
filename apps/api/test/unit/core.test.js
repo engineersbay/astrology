@@ -179,6 +179,12 @@ test("input parsers trim and reject empty or oversized values", () => {
       lat: null,
       lng: null,
       tz: "+05:30",
+      gender: "",
+      fatherName: "",
+      motherName: "",
+      chartStyle: "north",
+      ayanamsa: "lahiri",
+      groupName: "",
     },
   });
   assert.equal(parseClientInput({}).error, "name_required");

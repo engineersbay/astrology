@@ -36,6 +36,18 @@ export function parseClientInput(body) {
   if (lat.error) return lat;
   const lng = optionalNumber(body?.lng, "lng_invalid");
   if (lng.error) return lng;
+  const gender = optionalString(body?.gender, 32, "gender_too_long");
+  if (gender.error) return gender;
+  const fatherName = optionalString(body?.fatherName ?? body?.father, 255, "father_too_long");
+  if (fatherName.error) return fatherName;
+  const motherName = optionalString(body?.motherName ?? body?.mother, 255, "mother_too_long");
+  if (motherName.error) return motherName;
+  const chartStyle = optionalString(body?.chartStyle, 32, "chart_style_too_long");
+  if (chartStyle.error) return chartStyle;
+  const ayanamsa = optionalString(body?.ayanamsa, 32, "ayanamsa_too_long");
+  if (ayanamsa.error) return ayanamsa;
+  const groupName = optionalString(body?.groupName ?? body?.group, 128, "group_too_long");
+  if (groupName.error) return groupName;
 
   return {
     value: {
@@ -47,6 +59,12 @@ export function parseClientInput(body) {
       lat: lat.value,
       lng: lng.value,
       tz: tz.value || "+05:30",
+      gender: gender.value,
+      fatherName: fatherName.value,
+      motherName: motherName.value,
+      chartStyle: chartStyle.value || "north",
+      ayanamsa: ayanamsa.value || "lahiri",
+      groupName: groupName.value,
     },
   };
 }

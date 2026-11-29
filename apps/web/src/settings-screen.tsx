@@ -53,7 +53,11 @@ export function SettingsScreen() {
     const body: Record<string, string> = {};
     for (const key of [
       "ASTROLOGY_PROVIDER",
+      "ASTROLOGY_VENDORS",
+      "ASTROLOGY_FALLBACK_PROVIDER",
       "PROKERALA_CLIENT_ID",
+      "ASTROLOGYAPI_USER_ID",
+      "ASTROLOGYAPI_BASE_URL",
       "LLM_PROVIDER",
       "AZURE_OPENAI_ENDPOINT",
       "AZURE_OPENAI_DEPLOYMENT",
@@ -63,7 +67,7 @@ export function SettingsScreen() {
       body[key] = String(fd.get(key) || "");
     }
     // Secrets are write-only: non-empty updates; explicit clear checkboxes remove override.
-    for (const key of ["PROKERALA_CLIENT_SECRET", "AZURE_OPENAI_API_KEY"]) {
+    for (const key of ["PROKERALA_CLIENT_SECRET", "ASTROLOGYAPI_API_KEY", "AZURE_OPENAI_API_KEY"]) {
       if (fd.get(`clear_${key}`) === "on") body[key] = "";
       else {
         const typed = String(fd.get(key) || "").trim();
@@ -166,14 +170,37 @@ export function SettingsScreen() {
           {superadmin ? "" : " View only — superadmin required to edit."}
         </p>
 
-        <h3 style={{ marginTop: 16 }}>Astrology (Prokerala)</h3>
+        <h3 style={{ marginTop: 16 }}>Astrology vendors (adapter chain)</h3>
+        <p className="muted">Ordered ASTROLOGY_VENDORS wins when set (e.g. prokerala,astrologyapi,local,mock).</p>
         <div className="form-grid">
           <div className="field">
             <label>ASTROLOGY_PROVIDER</label>
             <select name="ASTROLOGY_PROVIDER" defaultValue={astrologyProvider} disabled={!superadmin} key={`a-${astrologyProvider}`}>
               <option value="mock">mock</option>
               <option value="prokerala">prokerala</option>
+              <option value="astrologyapi">astrologyapi</option>
+              <option value="local">local</option>
             </select>
+          </div>
+          <div className="field">
+            <label>ASTROLOGY_FALLBACK_PROVIDER</label>
+            <input
+              name="ASTROLOGY_FALLBACK_PROVIDER"
+              defaultValue={valueFor("ASTROLOGY_FALLBACK_PROVIDER")?.value || ""}
+              disabled={!superadmin}
+              placeholder="e.g. astrologyapi"
+              key={`fb-${valueFor("ASTROLOGY_FALLBACK_PROVIDER")?.value || ""}`}
+            />
+          </div>
+          <div className="field span-2">
+            <label>ASTROLOGY_VENDORS</label>
+            <input
+              name="ASTROLOGY_VENDORS"
+              defaultValue={valueFor("ASTROLOGY_VENDORS")?.value || ""}
+              disabled={!superadmin}
+              placeholder="prokerala,astrologyapi,local,mock"
+              key={`v-${valueFor("ASTROLOGY_VENDORS")?.value || ""}`}
+            />
           </div>
           <div className="field">
             <label>PROKERALA_CLIENT_ID</label>
@@ -182,6 +209,15 @@ export function SettingsScreen() {
               defaultValue={valueFor("PROKERALA_CLIENT_ID")?.value || ""}
               disabled={!superadmin}
               key={`id-${valueFor("PROKERALA_CLIENT_ID")?.value || ""}`}
+            />
+          </div>
+          <div className="field">
+            <label>ASTROLOGYAPI_USER_ID</label>
+            <input
+              name="ASTROLOGYAPI_USER_ID"
+              defaultValue={valueFor("ASTROLOGYAPI_USER_ID")?.value || ""}
+              disabled={!superadmin}
+              key={`au-${valueFor("ASTROLOGYAPI_USER_ID")?.value || ""}`}
             />
           </div>
           <div className="field span-2">
@@ -198,6 +234,31 @@ export function SettingsScreen() {
                 <input type="checkbox" name="clear_PROKERALA_CLIENT_SECRET" /> Clear secret override (use Render env)
               </label>
             ) : null}
+          </div>
+          <div className="field">
+            <label>ASTROLOGYAPI_API_KEY {valueFor("ASTROLOGYAPI_API_KEY")?.set ? `(${valueFor("ASTROLOGYAPI_API_KEY")?.masked})` : ""}</label>
+            <input
+              name="ASTROLOGYAPI_API_KEY"
+              type="password"
+              placeholder={superadmin ? "Leave blank to keep current override" : "••••"}
+              disabled={!superadmin}
+              autoComplete="off"
+            />
+            {superadmin ? (
+              <label className="muted" style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
+                <input type="checkbox" name="clear_ASTROLOGYAPI_API_KEY" /> Clear AstrologyAPI key override
+              </label>
+            ) : null}
+          </div>
+          <div className="field">
+            <label>ASTROLOGYAPI_BASE_URL</label>
+            <input
+              name="ASTROLOGYAPI_BASE_URL"
+              defaultValue={valueFor("ASTROLOGYAPI_BASE_URL")?.value || ""}
+              disabled={!superadmin}
+              placeholder="https://json.astrologyapi.com/v1"
+              key={`ab-${valueFor("ASTROLOGYAPI_BASE_URL")?.value || ""}`}
+            />
           </div>
         </div>
 

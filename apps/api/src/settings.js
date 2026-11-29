@@ -1,7 +1,12 @@
 export const SETTING_KEYS = [
   "ASTROLOGY_PROVIDER",
+  "ASTROLOGY_VENDORS",
+  "ASTROLOGY_FALLBACK_PROVIDER",
   "PROKERALA_CLIENT_ID",
   "PROKERALA_CLIENT_SECRET",
+  "ASTROLOGYAPI_USER_ID",
+  "ASTROLOGYAPI_API_KEY",
+  "ASTROLOGYAPI_BASE_URL",
   "LLM_PROVIDER",
   "AZURE_OPENAI_ENDPOINT",
   "AZURE_OPENAI_API_KEY",
@@ -11,13 +16,19 @@ export const SETTING_KEYS = [
 
 export const SECRET_KEYS = new Set([
   "PROKERALA_CLIENT_SECRET",
+  "ASTROLOGYAPI_API_KEY",
   "AZURE_OPENAI_API_KEY",
 ]);
 
 const CONFIG_MAP = {
   ASTROLOGY_PROVIDER: "astrologyProvider",
+  ASTROLOGY_VENDORS: "astrologyVendors",
+  ASTROLOGY_FALLBACK_PROVIDER: "astrologyFallbackProvider",
   PROKERALA_CLIENT_ID: "prokeralaClientId",
   PROKERALA_CLIENT_SECRET: "prokeralaClientSecret",
+  ASTROLOGYAPI_USER_ID: "astrologyApiUserId",
+  ASTROLOGYAPI_API_KEY: "astrologyApiKey",
+  ASTROLOGYAPI_BASE_URL: "astrologyApiBaseUrl",
   LLM_PROVIDER: "llmProvider",
   AZURE_OPENAI_ENDPOINT: "azureOpenAiEndpoint",
   AZURE_OPENAI_API_KEY: "azureOpenAiApiKey",
@@ -40,7 +51,8 @@ export function mergeConfigWithSettings(baseConfig, settingsMap = {}) {
     const field = CONFIG_MAP[key];
     if (!field) continue;
     let value = String(raw).trim();
-    if (key.endsWith("_PROVIDER")) value = value.toLowerCase();
+    if (key.endsWith("_PROVIDER") && key !== "ASTROLOGY_VENDORS") value = value.toLowerCase();
+    if (key === "ASTROLOGY_FALLBACK_PROVIDER") value = value.toLowerCase();
     next[field] = value;
   }
   return next;

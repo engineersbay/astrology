@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isStaff, useAuth } from "./auth";
+import { loadCapabilities, screenIsLive, type CapInfo } from "./capabilities";
 import { LANG_OPTIONS, useLang } from "./i18n";
+import { LiveModuleScreen } from "./live-module-screen";
 import { ModuleShell } from "./module-shell";
-import { LIVE_SCREEN_IDS, NAV } from "./nav";
+import { SCREEN_ENDPOINT } from "./module-endpoints";
+import { NAV } from "./nav";
 import {
   AgentFab,
   DashboardScreen,
@@ -30,6 +33,7 @@ export function App() {
   const { lang, setLanguage, t, screenLabel, groupLabel } = useLang();
   const [screen, setScreen] = useState("dashboard");
   const [navOpen, setNavOpen] = useState(false);
+  const [capabilities, setCapabilities] = useState<Record<string, CapInfo>>({});
   const staff = isStaff(user?.role);
 
   useEffect(() => {
@@ -47,6 +51,11 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    if (!user) return;
+    void loadCapabilities(true).then((c) => setCapabilities(c.capabilities));
+  }, [user]);
 
   function go(id: string) {
     setScreen(id);
@@ -80,6 +89,8 @@ export function App() {
 
   const Live = LIVE_RENDERERS[screen];
   const tabIds = ["dashboard", "horoscopes", "match", "panchang", "settings", "users", "usage"];
+  const endpoint = SCREEN_ENDPOINT[screen];
+  const capLive = screenIsLive(screen, capabilities);
 
   return (
     <div className={`proto-shell ${navOpen ? "nav-open" : ""}`} key={lang}>
@@ -104,19 +115,21 @@ export function App() {
           {Object.entries(groups).map(([group, items]) => (
             <div key={group}>
               <div className="nav-group-title">{groupLabel(group)}</div>
-              {items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`nav-item ${screen === item.id ? "active" : ""}`}
-                  onClick={() => go(item.id)}
-                >
-                  {screenLabel(item.id)}
-                  {!LIVE_SCREEN_IDS.has(item.id) && item.id !== "settings" ? (
-                    <span className="nav-mock-dot" title={t("previewMock")} />
-                  ) : null}
-                </button>
-              ))}
+              {items.map((item) => {
+                const itemLive =
+                  item.live || item.id === "settings" || screenIsLive(item.id, capabilities);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`nav-item ${screen === item.id ? "active" : ""}`}
+                    onClick={() => go(item.id)}
+                  >
+                    {screenLabel(item.id)}
+                    {!itemLive ? <span className="nav-mock-dot" title={t("previewMock")} /> : null}
+                  </button>
+                );
+              })}
             </div>
           ))}
         </div>
@@ -189,11 +202,25 @@ export function App() {
                     </button>
                   ))}
               </div>
-              {Live ? <Live onNavigate={go} /> : <ModuleShell screenId={screen} />}
+              {Live ? (
+                <Live onNavigate={go} />
+              ) : endpoint ? (
+                <LiveModuleScreen
+                  screenId={screen}
+                  capability={endpoint.path}
+                  endpoint={endpoint.path}
+                  live={capLive}
+                  needsBirth={endpoint.needsBirth !== false}
+                />
+              ) : (
+                <ModuleShell screenId={screen} />
+              )}
               <div className="app-status">
                 <span>{user.email}</span>
                 <span>{user.role}</span>
-                <span>{LIVE_SCREEN_IDS.has(screen) || screen === "settings" ? t("live") : t("previewMock")}</span>
+                <span>
+                  {Boolean(Live) || capLive || screen === "settings" ? t("live") : t("previewMock")}
+                </span>
               </div>
               <AgentFab />
             </div>

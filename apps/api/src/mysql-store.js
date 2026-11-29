@@ -26,12 +26,19 @@ function mapClient(row) {
     lat: row.lat == null ? null : Number(row.lat),
     lng: row.lng == null ? null : Number(row.lng),
     tz: row.tz || "+05:30",
+    gender: row.gender || "",
+    fatherName: row.father_name || "",
+    motherName: row.mother_name || "",
+    chartStyle: row.chart_style || "north",
+    ayanamsa: row.ayanamsa || "lahiri",
+    groupName: row.group_name || "",
     createdAt: row.created_at ?? null,
   };
 }
 
 const USER_SELECT = "SELECT id, email, name, google_sub, status, role FROM users";
-const CLIENT_SELECT = "SELECT id, name, place, notes, dob, tob, lat, lng, tz, created_at FROM clients";
+const CLIENT_SELECT =
+  "SELECT id, name, place, notes, dob, tob, lat, lng, tz, gender, father_name, mother_name, chart_style, ayanamsa, group_name, created_at FROM clients";
 
 export function openMysqlPool(databaseUrl, createPool = mysql.createPool) {
   return createPool(connectionConfig(databaseUrl));
@@ -99,8 +106,8 @@ export function createMysqlStore(pool) {
     },
     async createClient(userId, input) {
       const [result] = await pool.query(
-        `INSERT INTO clients (user_id, name, place, notes, dob, tob, lat, lng, tz)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO clients (user_id, name, place, notes, dob, tob, lat, lng, tz, gender, father_name, mother_name, chart_style, ayanamsa, group_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           Number(userId),
           input.name,
@@ -111,6 +118,12 @@ export function createMysqlStore(pool) {
           input.lat,
           input.lng,
           input.tz || "+05:30",
+          input.gender || "",
+          input.fatherName || "",
+          input.motherName || "",
+          input.chartStyle || "north",
+          input.ayanamsa || "lahiri",
+          input.groupName || "",
         ],
       );
       const [rows] = await pool.query(`${CLIENT_SELECT} WHERE id = ? LIMIT 1`, [result.insertId]);

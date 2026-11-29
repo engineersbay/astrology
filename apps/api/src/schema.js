@@ -20,6 +20,12 @@ export const CLIENT_TABLE_SQL = `CREATE TABLE IF NOT EXISTS clients (
   lat DOUBLE NULL,
   lng DOUBLE NULL,
   tz VARCHAR(16) NOT NULL DEFAULT '+05:30',
+  gender VARCHAR(32) NOT NULL DEFAULT '',
+  father_name VARCHAR(255) NOT NULL DEFAULT '',
+  mother_name VARCHAR(255) NOT NULL DEFAULT '',
+  chart_style VARCHAR(32) NOT NULL DEFAULT 'north',
+  ayanamsa VARCHAR(32) NOT NULL DEFAULT 'lahiri',
+  group_name VARCHAR(128) NOT NULL DEFAULT '',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY clients_user (user_id)
 )`;
@@ -70,6 +76,12 @@ export const CLIENT_COLUMN_MIGRATIONS = [
   { column: "lat", definition: "DOUBLE NULL" },
   { column: "lng", definition: "DOUBLE NULL" },
   { column: "tz", definition: "VARCHAR(16) NOT NULL DEFAULT '+05:30'" },
+  { column: "gender", definition: "VARCHAR(32) NOT NULL DEFAULT ''" },
+  { column: "father_name", definition: "VARCHAR(255) NOT NULL DEFAULT ''" },
+  { column: "mother_name", definition: "VARCHAR(255) NOT NULL DEFAULT ''" },
+  { column: "chart_style", definition: "VARCHAR(32) NOT NULL DEFAULT 'north'" },
+  { column: "ayanamsa", definition: "VARCHAR(32) NOT NULL DEFAULT 'lahiri'" },
+  { column: "group_name", definition: "VARCHAR(128) NOT NULL DEFAULT ''" },
 ];
 
 async function ensureColumns(query, table, migrations) {

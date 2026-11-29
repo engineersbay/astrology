@@ -16,6 +16,12 @@ export type Client = {
   lat?: number | null;
   lng?: number | null;
   tz?: string;
+  gender?: string;
+  fatherName?: string;
+  motherName?: string;
+  chartStyle?: string;
+  ayanamsa?: string;
+  groupName?: string;
   createdAt?: string | null;
 };
 
