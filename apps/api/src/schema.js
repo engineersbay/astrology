@@ -31,7 +31,24 @@ export const CALC_CACHE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS calc_cache (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 )`;
 
-export const SCHEMA_STATEMENTS = [USER_TABLE_SQL, CLIENT_TABLE_SQL, CALC_CACHE_TABLE_SQL];
+/** Per-user billable actions — metering now, invoices later. */
+export const USAGE_EVENTS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS usage_events (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  event_type VARCHAR(64) NOT NULL,
+  units INT NOT NULL DEFAULT 1,
+  meta_json TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY usage_events_user_created (user_id, created_at),
+  KEY usage_events_type_created (event_type, created_at)
+)`;
+
+export const SCHEMA_STATEMENTS = [
+  USER_TABLE_SQL,
+  CLIENT_TABLE_SQL,
+  CALC_CACHE_TABLE_SQL,
+  USAGE_EVENTS_TABLE_SQL,
+];
 
 export const USER_COLUMN_MIGRATIONS = [
   { column: "status", definition: "VARCHAR(32) NOT NULL DEFAULT 'pending'" },

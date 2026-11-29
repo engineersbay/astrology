@@ -6,6 +6,7 @@ export function createMemoryStore() {
   const users = [];
   const clients = [];
   const calcCache = new Map();
+  const usageEvents = [];
 
   function publicUser(user) {
     return {
@@ -130,6 +131,44 @@ export function createMemoryStore() {
     },
     async setCalc(cacheKey, provider, payload) {
       calcCache.set(cacheKey, { provider, payload: structuredClone(payload) });
+    },
+    async recordUsage({ userId, eventType, units = 1, meta = null }) {
+      usageEvents.push({
+        userId: Number(userId),
+        eventType: String(eventType),
+        units: Number(units) || 1,
+        meta: meta ? structuredClone(meta) : null,
+        createdAt: new Date().toISOString(),
+      });
+    },
+    async summarizeUsage({ from = null, to = null } = {}) {
+      const fromMs = from ? Date.parse(from) : null;
+      const toMs = to ? Date.parse(to) : null;
+      const filtered = usageEvents.filter((e) => {
+        const t = Date.parse(e.createdAt);
+        if (fromMs != null && t < fromMs) return false;
+        if (toMs != null && t >= toMs) return false;
+        return true;
+      });
+      const map = new Map();
+      for (const e of filtered) {
+        const user = users.find((u) => u.id === e.userId);
+        const key = `${e.userId}:${e.eventType}`;
+        const prev = map.get(key) || {
+          userId: e.userId,
+          email: user?.email || "",
+          name: user?.name || "",
+          eventType: e.eventType,
+          units: 0,
+        };
+        prev.units += e.units;
+        map.set(key, prev);
+      }
+      return [...map.values()].sort((a, b) =>
+        a.email === b.email
+          ? a.eventType.localeCompare(b.eventType)
+          : a.email.localeCompare(b.email),
+      );
     },
   };
 }

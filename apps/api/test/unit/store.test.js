@@ -34,6 +34,22 @@ test("memory store keeps a user's clients and ignores another user", async () =>
   assert.equal(second.place, "Jalna");
 });
 
+test("memory store records and summarizes usage per user", async () => {
+  const store = createMemoryStore();
+  const user = await store.ensureUser({ email: "bill@example.com", name: "Bill" });
+  await store.recordUsage({ userId: user.id, eventType: "chart_kundli" });
+  await store.recordUsage({ userId: user.id, eventType: "chart_kundli", units: 2 });
+  await store.recordUsage({ userId: user.id, eventType: "agent_chat" });
+  const summary = await store.summarizeUsage();
+  assert.deepEqual(
+    summary.map((row) => ({ eventType: row.eventType, units: row.units })),
+    [
+      { eventType: "agent_chat", units: 1 },
+      { eventType: "chart_kundli", units: 3 },
+    ],
+  );
+});
+
 test("seedPreview inserts one sample client and does not duplicate it", async () => {
   const store = createMemoryStore();
   const user = await seedPreview(store, { email: "a@example.com", name: "Asha" });
@@ -59,6 +75,8 @@ test("unavailable store rejects every operation", async () => {
     "setUserStatus",
     "listClients",
     "createClient",
+    "recordUsage",
+    "summarizeUsage",
     "getCalc",
     "setCalc",
   ]) {
@@ -72,6 +90,7 @@ test("mysql store runs schema SQL and maps rows", async () => {
     [[]], // users table
     [[]], // clients table
     [[]], // calc_cache table
+    [[]], // usage_events table
     ...Array.from({ length: 2 }, () => existingCol), // user columns
     ...Array.from({ length: 5 }, () => existingCol), // client columns
     [{ affectedRows: 1 }],
@@ -128,11 +147,12 @@ test("mysql store runs schema SQL and maps rows", async () => {
   assert.match(pool.calls[0].sql, /CREATE TABLE IF NOT EXISTS users/);
   assert.match(pool.calls[1].sql, /CREATE TABLE IF NOT EXISTS clients/);
   assert.match(pool.calls[2].sql, /CREATE TABLE IF NOT EXISTS calc_cache/);
+  assert.match(pool.calls[3].sql, /CREATE TABLE IF NOT EXISTS usage_events/);
 
   const user = await store.ensureUser({ email: " A@Example.com ", name: "Asha" });
   assert.equal(user.email, "a@example.com");
   assert.equal(user.googleSub, null);
-  assert.match(pool.calls[10].sql, /ON DUPLICATE KEY UPDATE/);
+  assert.match(pool.calls[11].sql, /ON DUPLICATE KEY UPDATE/);
 
   assert.equal(await store.findUserByEmail("missing@example.com"), null);
   assert.equal((await store.findUserById(3)).googleSub, "sub");

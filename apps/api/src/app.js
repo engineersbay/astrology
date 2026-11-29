@@ -147,6 +147,10 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
       const parsed = parseClientInput(req.body);
       if (parsed.error) throw new AppError(400, parsed.error);
       const client = await store.createClient(user.id, parsed.value);
+      await recordUsageSafe(store, {
+        userId: user.id,
+        eventType: "client_create",
+      });
       res.status(201).json({ client });
     }),
   );
@@ -157,6 +161,17 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
       await requireAdmin(req, config, store);
       const users = await store.listUsers();
       res.json({ users: users.map(publicUser) });
+    }),
+  );
+
+  app.get(
+    "/v1/admin/usage",
+    asyncRoute(async (req, res) => {
+      await requireAdmin(req, config, store);
+      const from = typeof req.query.from === "string" ? req.query.from : null;
+      const to = typeof req.query.to === "string" ? req.query.to : null;
+      const items = await store.summarizeUsage({ from, to });
+      res.json({ items, from, to });
     }),
   );
 
@@ -187,6 +202,10 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
         const user = await requireApprovedUser(req, config, store);
         const birth = await resolveBirth(req.body, user, store);
         const result = await astrology.getKundli(birth);
+        await recordUsageSafe(store, {
+          userId: user.id,
+          eventType: "chart_kundli",
+        });
         res.json(result);
       }),
     );
@@ -197,6 +216,10 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
         const user = await requireApprovedUser(req, config, store);
         const birth = await resolveBirth(req.body, user, store);
         const result = await astrology.getDosha(birth);
+        await recordUsageSafe(store, {
+          userId: user.id,
+          eventType: "chart_dosha",
+        });
         res.json(result);
       }),
     );
@@ -216,6 +239,10 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
           store,
         );
         const result = await astrology.getMatch(a, b);
+        await recordUsageSafe(store, {
+          userId: user.id,
+          eventType: "match",
+        });
         res.json(result);
       }),
     );
@@ -223,12 +250,16 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
     app.get(
       "/v1/panchang",
       asyncRoute(async (req, res) => {
-        await requireApprovedUser(req, config, store);
+        const user = await requireApprovedUser(req, config, store);
         const result = await astrology.getPanchang({
           date: req.query.date,
           lat: Number(req.query.lat),
           lng: Number(req.query.lng),
           tz: req.query.tz || "+05:30",
+        });
+        await recordUsageSafe(store, {
+          userId: user.id,
+          eventType: "panchang",
         });
         res.json(result);
       }),
@@ -247,6 +278,10 @@ export function createApp({ config, store, fetchImpl = fetch, astrology, llm }) 
           language: req.body?.language || "en",
           astrology,
           store,
+        });
+        await recordUsageSafe(store, {
+          userId: user.id,
+          eventType: "agent_chat",
         });
         res.json(result);
       }),
@@ -291,4 +326,14 @@ function birthFromClient(client) {
     ayanamsa: "lahiri",
     place: client.place || "",
   };
+}
+
+async function recordUsageSafe(store, event) {
+  try {
+    if (typeof store.recordUsage === "function") {
+      await store.recordUsage(event);
+    }
+  } catch {
+    // Metering must not break the product response.
+  }
 }

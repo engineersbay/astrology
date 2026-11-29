@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "./auth";
+import { isStaff, useAuth } from "./auth";
 import {
   AgentFab,
   DashboardScreen,
@@ -7,6 +7,7 @@ import {
   LoginScreen,
   MatchScreen,
   PanchangScreen,
+  UsageScreen,
   UsersScreen,
 } from "./screens";
 
@@ -16,6 +17,7 @@ const NAV = [
   { id: "panchang", label: "Panchang", group: "Main" },
   { id: "match", label: "Match", group: "Main" },
   { id: "users", label: "Users", group: "Admin" },
+  { id: "usage", label: "Usage", group: "Admin" },
 ] as const;
 
 type ScreenId = (typeof NAV)[number]["id"];
@@ -24,6 +26,7 @@ export function App() {
   const { user, loading, logout } = useAuth();
   const [screen, setScreen] = useState<ScreenId>("dashboard");
   const [navOpen, setNavOpen] = useState(false);
+  const staff = isStaff(user?.role);
 
   useEffect(() => {
     const onResize = () => {
@@ -52,8 +55,8 @@ export function App() {
     );
   }
 
-  const groups = NAV.reduce<Record<string, typeof NAV[number][]>>((acc, item) => {
-    if (item.id === "users" && user?.role !== "admin" && user?.role !== "superadmin") return acc;
+  const groups = NAV.reduce<Record<string, (typeof NAV)[number][]>>((acc, item) => {
+    if ((item.id === "users" || item.id === "usage") && !staff) return acc;
     (acc[item.group] ||= []).push(item);
     return acc;
   }, {});
@@ -78,35 +81,30 @@ export function App() {
           </button>
         </div>
         <div id="screen-nav">
-          {user
-            ? Object.entries(groups).map(([group, items]) => (
-                <div key={group}>
-                  <div className="nav-group-title">{group}</div>
-                  {items.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`nav-item ${screen === item.id ? "active" : ""}`}
-                      onClick={() => go(item.id)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              ))
-            : (
-              <>
-                <div className="nav-group-title">Session</div>
-                <button type="button" className="nav-item active">
-                  Login
-                </button>
-              </>
-            )}
-        </div>
-        <div style={{ marginTop: 20, padding: "0 8px" }}>
-          <a href="/developer-cost-estimates.html" style={{ color: "#f0c14b", fontSize: "0.85rem", textDecoration: "none" }}>
-            → Developer cost estimates
-          </a>
+          {user ? (
+            Object.entries(groups).map(([group, items]) => (
+              <div key={group}>
+                <div className="nav-group-title">{group}</div>
+                {items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`nav-item ${screen === item.id ? "active" : ""}`}
+                    onClick={() => go(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            ))
+          ) : (
+            <>
+              <div className="nav-group-title">Session</div>
+              <button type="button" className="nav-item active">
+                Sign in
+              </button>
+            </>
+          )}
         </div>
       </aside>
 
@@ -123,11 +121,10 @@ export function App() {
               ☰
             </button>
             <div className="topbar-titles">
-              <strong>{user ? NAV.find((n) => n.id === screen)?.label || screen : "Login"}</strong>
-              <span className="muted topbar-sub">React preview</span>
+              <strong>{user ? NAV.find((n) => n.id === screen)?.label || screen : "Sign in"}</strong>
             </div>
           </div>
-          <span className="badge-mock">● Live preview</span>
+          {user ? <span className="badge-mock">{user.name || user.email}</span> : null}
         </div>
 
         <div className="frame-wrap">
@@ -146,11 +143,11 @@ export function App() {
                   </button>
                   <div style={{ flex: 1 }} />
                   <button type="button" className="btn" onClick={logout}>
-                    Logout
+                    Sign out
                   </button>
                 </div>
                 <div className="app-tabs">
-                  {NAV.filter((n) => n.id !== "users" || user.role === "admin" || user.role === "superadmin").map((n) => (
+                  {NAV.filter((n) => (n.id !== "users" && n.id !== "usage") || staff).map((n) => (
                     <button key={n.id} type="button" className={screen === n.id ? "active" : ""} onClick={() => go(n.id)}>
                       {n.label}
                     </button>
@@ -161,6 +158,7 @@ export function App() {
                 {screen === "panchang" ? <PanchangScreen /> : null}
                 {screen === "match" ? <MatchScreen /> : null}
                 {screen === "users" ? <UsersScreen /> : null}
+                {screen === "usage" ? <UsageScreen /> : null}
                 <div className="app-status">
                   <span>{user.email}</span>
                   <span>{user.role}</span>

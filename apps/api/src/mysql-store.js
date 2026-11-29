@@ -135,5 +135,46 @@ export function createMysqlStore(pool) {
         [cacheKey, provider, JSON.stringify(payload)],
       );
     },
+    async recordUsage({ userId, eventType, units = 1, meta = null }) {
+      await pool.query(
+        `INSERT INTO usage_events (user_id, event_type, units, meta_json) VALUES (?, ?, ?, ?)`,
+        [
+          Number(userId),
+          String(eventType),
+          Number(units) || 1,
+          meta ? JSON.stringify(meta) : null,
+        ],
+      );
+    },
+    async summarizeUsage({ from = null, to = null } = {}) {
+      const clauses = [];
+      const params = [];
+      if (from) {
+        clauses.push("e.created_at >= ?");
+        params.push(from);
+      }
+      if (to) {
+        clauses.push("e.created_at < ?");
+        params.push(to);
+      }
+      const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+      const [rows] = await pool.query(
+        `SELECT u.id AS user_id, u.email, u.name,
+                e.event_type, SUM(e.units) AS units
+         FROM usage_events e
+         INNER JOIN users u ON u.id = e.user_id
+         ${where}
+         GROUP BY u.id, u.email, u.name, e.event_type
+         ORDER BY u.email, e.event_type`,
+        params,
+      );
+      return rows.map((row) => ({
+        userId: Number(row.user_id),
+        email: row.email,
+        name: row.name,
+        eventType: row.event_type,
+        units: Number(row.units || 0),
+      }));
+    },
   };
 }

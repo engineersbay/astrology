@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, googleClientId, hasApi, setToken, type ApiError, type Client, type User } from "./api";
-import { useAuth } from "./auth";
+import { isStaff, useAuth } from "./auth";
 
 function authMessage(code?: string) {
   if (code === "pending_approval") return "Your Google account is awaiting admin approval.";
@@ -10,13 +10,13 @@ function authMessage(code?: string) {
 }
 
 export function LoginScreen() {
-  const { enterDemo, enterSession, authError, setAuthError } = useAuth();
-  const [error, setError] = useState("");
+  const { enterSession, authError, setAuthError } = useAuth();
   const slotRef = useRef<HTMLDivElement>(null);
   const gisInit = useRef(false);
+  const googleReady = hasApi() && Boolean(googleClientId);
 
   useEffect(() => {
-    if (!hasApi() || !googleClientId || !slotRef.current) return;
+    if (!googleReady || !slotRef.current) return;
     let cancelled = false;
     (async () => {
       try {
@@ -65,52 +65,44 @@ export function LoginScreen() {
     return () => {
       cancelled = true;
     };
-  }, [enterSession, setAuthError]);
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const fd = new FormData(e.target as HTMLFormElement);
-    const ok = enterDemo(String(fd.get("username") || ""), String(fd.get("password") || ""));
-    setError(ok ? "" : "Invalid demo credentials (astro / demo123).");
-  }
+  }, [enterSession, googleReady, setAuthError]);
 
   return (
     <div className="login-screen screen-enter">
       <div className="login-hero">
         <h1>Astro Office</h1>
-        <p>Vedic astrology workspace — Engineers Bay preview with live API adapters.</p>
+        <p>Vedic astrology workspace for professionals — clients, charts, match, and daily panchang.</p>
       </div>
       <div className="login-card">
         <h2>Sign in</h2>
-        <p className="login-hint">Demo: astro / demo123 · or Google (approved users)</p>
-        <form id="login-form" onSubmit={onSubmit}>
-          <div className="field">
-            <label htmlFor="username">Username</label>
-            <input id="username" name="username" autoComplete="username" defaultValue="astro" />
-          </div>
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input id="password" name="password" type="password" autoComplete="current-password" defaultValue="demo123" />
-          </div>
-          {error ? <p className="error">{error}</p> : null}
-          <button className="btn btn-primary" type="submit" style={{ width: "100%" }}>
-            Enter demo
-          </button>
-        </form>
-        {hasApi() && googleClientId ? (
-          <div className="preview-save">
-            <h3>Google</h3>
+        <p className="login-hint">Continue with Google. New accounts require admin approval.</p>
+        {googleReady ? (
+          <div>
             <div className="google-slot" ref={slotRef} />
-            {(authError || null) && <p className="error">{authError}</p>}
+            {authError ? <p className="error">{authError}</p> : null}
           </div>
-        ) : null}
+        ) : (
+          <p className="error">Sign-in is not configured. Contact support.</p>
+        )}
       </div>
     </div>
   );
 }
 
 export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => void }) {
-  const { user, clients, demo } = useAuth();
+  const { user, clients } = useAuth();
+  const cards = [
+    ["horoscopes", "Horoscopes", "Save clients and run kundli / dosha"],
+    ["panchang", "Panchang", "Daily tithi and nakshatra"],
+    ["match", "Match", "Ashtakoot compatibility"],
+    ...(isStaff(user?.role)
+      ? [
+          ["users", "Users", "Approve pending Google accounts"],
+          ["usage", "Usage", "Per-user metering for future billing"],
+        ]
+      : []),
+  ] as const;
+
   return (
     <div className="app-body screen-enter">
       <div className="dash-home">
@@ -118,16 +110,9 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
           <div className="panel-title">
             <h2>Welcome, {user?.name}</h2>
           </div>
-          <p className="muted">
-            {demo ? "Demo mode (mock data)." : "Live session."} Clients: {clients.length}
-          </p>
+          <p className="muted">Clients: {clients.length}</p>
           <div className="agent-grid" style={{ marginTop: 12 }}>
-            {[
-              ["horoscopes", "Horoscopes", "Save clients and run kundli / dosha"],
-              ["panchang", "Panchang", "Daily tithi and nakshatra"],
-              ["match", "Match", "Ashtakoot compatibility"],
-              ["users", "Users", "Approve pending Google accounts"],
-            ].map(([id, title, desc]) => (
+            {cards.map(([id, title, desc]) => (
               <button key={id} className="agent-card" type="button" onClick={() => onNavigate(id)}>
                 <div className="agent-icon">{title[0]}</div>
                 <div>
@@ -144,9 +129,9 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
 }
 
 export function HoroscopesScreen() {
-  const { clients, demo, addClient } = useAuth();
+  const { clients, addClient } = useAuth();
   const [selected, setSelected] = useState<Client | null>(clients[0] || null);
-  const [result, setResult] = useState<string>("");
+  const [result, setResult] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -168,18 +153,11 @@ export function HoroscopesScreen() {
       lng: fd.get("lng") ? Number(fd.get("lng")) : null,
       tz: String(fd.get("tz") || "+05:30"),
     };
-    if (demo || !hasApi()) {
-      const client: Client = { id: Date.now(), ...payload };
-      addClient(client);
-      setSelected(client);
-      setResult("Saved locally (demo).");
-      return;
-    }
     try {
       const body = await api<{ client: Client }>("/v1/clients", { method: "POST", body: payload });
       addClient(body.client);
       setSelected(body.client);
-      setResult("Saved to database.");
+      setResult("Client saved.");
     } catch (err) {
       setError((err as ApiError).code || "save_failed");
     }
@@ -190,10 +168,6 @@ export function HoroscopesScreen() {
     setBusy(true);
     setError("");
     try {
-      if (demo || !hasApi()) {
-        setResult(JSON.stringify({ provider: "mock", type: kind, client: selected.name }, null, 2));
-        return;
-      }
       const body = await api<Record<string, unknown>>(`/v1/charts/${kind}`, {
         method: "POST",
         body: { clientId: selected.id },
@@ -289,7 +263,6 @@ export function HoroscopesScreen() {
 }
 
 export function PanchangScreen() {
-  const { demo } = useAuth();
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
 
@@ -300,10 +273,6 @@ export function PanchangScreen() {
     const lat = String(fd.get("lat") || "19.076");
     const lng = String(fd.get("lng") || "72.8777");
     try {
-      if (demo || !hasApi()) {
-        setResult(JSON.stringify({ provider: "mock", type: "panchang", date, lat, lng }, null, 2));
-        return;
-      }
       const qs = new URLSearchParams({ date, lat, lng, tz: "+05:30" });
       const body = await api<Record<string, unknown>>(`/v1/panchang?${qs}`);
       setResult(JSON.stringify(body, null, 2));
@@ -338,14 +307,18 @@ export function PanchangScreen() {
           </div>
         </form>
         {error ? <p className="error">{error}</p> : null}
-        {result ? <pre className="report-pane" style={{ marginTop: 12, whiteSpace: "pre-wrap" }}>{result}</pre> : null}
+        {result ? (
+          <pre className="report-pane" style={{ marginTop: 12, whiteSpace: "pre-wrap" }}>
+            {result}
+          </pre>
+        ) : null}
       </div>
     </div>
   );
 }
 
 export function MatchScreen() {
-  const { clients, demo } = useAuth();
+  const { clients } = useAuth();
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
 
@@ -355,10 +328,6 @@ export function MatchScreen() {
     const boyClientId = String(fd.get("boy") || "");
     const girlClientId = String(fd.get("girl") || "");
     try {
-      if (demo || !hasApi()) {
-        setResult(JSON.stringify({ provider: "mock", type: "match", total: 28, max: 36 }, null, 2));
-        return;
-      }
       const body = await api<Record<string, unknown>>("/v1/match", {
         method: "POST",
         body: { boyClientId, girlClientId },
@@ -377,7 +346,7 @@ export function MatchScreen() {
         </div>
         <form className="form-grid" onSubmit={onSubmit}>
           <div className="field">
-            <label>Boy / Person A</label>
+            <label>Person A</label>
             <select name="boy" required>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -387,7 +356,7 @@ export function MatchScreen() {
             </select>
           </div>
           <div className="field">
-            <label>Girl / Person B</label>
+            <label>Person B</label>
             <select name="girl" required>
               {clients.map((c) => (
                 <option key={`g-${c.id}`} value={c.id}>
@@ -403,26 +372,23 @@ export function MatchScreen() {
           </div>
         </form>
         {error ? <p className="error">{error}</p> : null}
-        {result ? <pre className="report-pane" style={{ marginTop: 12, whiteSpace: "pre-wrap" }}>{result}</pre> : null}
+        {result ? (
+          <pre className="report-pane" style={{ marginTop: 12, whiteSpace: "pre-wrap" }}>
+            {result}
+          </pre>
+        ) : null}
       </div>
     </div>
   );
 }
 
 export function UsersScreen() {
-  const { user, demo } = useAuth();
+  const { user } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
-  const isAdmin = user?.role === "admin" || user?.role === "superadmin";
+  const staff = isStaff(user?.role);
 
   async function load() {
-    if (demo || !hasApi()) {
-      setUsers([
-        user!,
-        { id: 99, email: "pending@example.com", name: "Pending User", status: "pending", role: "user" },
-      ]);
-      return;
-    }
     try {
       const body = await api<{ users: User[] }>("/v1/admin/users");
       setUsers(body.users || []);
@@ -432,16 +398,10 @@ export function UsersScreen() {
   }
 
   useEffect(() => {
-    if (isAdmin) void load();
-  }, [isAdmin]);
+    if (staff) void load();
+  }, [staff]);
 
   async function setStatus(id: number, action: "approve" | "reject") {
-    if (demo || !hasApi()) {
-      setUsers((prev) =>
-        prev.map((u) => (u.id === id ? { ...u, status: action === "approve" ? "approved" : "rejected" } : u)),
-      );
-      return;
-    }
     try {
       const body = await api<{ user: User }>(`/v1/admin/users/${id}/${action}`, { method: "POST" });
       setUsers((prev) => prev.map((u) => (u.id === body.user.id ? body.user : u)));
@@ -450,7 +410,7 @@ export function UsersScreen() {
     }
   }
 
-  if (!isAdmin) {
+  if (!staff) {
     return (
       <div className="app-body">
         <div className="panel">
@@ -508,8 +468,87 @@ export function UsersScreen() {
   );
 }
 
+type UsageRow = {
+  userId: number;
+  email: string;
+  name: string;
+  eventType: string;
+  units: number;
+};
+
+export function UsageScreen() {
+  const { user } = useAuth();
+  const [items, setItems] = useState<UsageRow[]>([]);
+  const [error, setError] = useState("");
+  const staff = isStaff(user?.role);
+
+  async function load() {
+    try {
+      const body = await api<{ items: UsageRow[] }>("/v1/admin/usage");
+      setItems(body.items || []);
+    } catch (err) {
+      setError((err as ApiError).code || "admin_required");
+    }
+  }
+
+  useEffect(() => {
+    if (staff) void load();
+  }, [staff]);
+
+  if (!staff) {
+    return (
+      <div className="app-body">
+        <div className="panel">
+          <p>Admin access required.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-body screen-enter">
+      <div className="panel">
+        <div className="panel-title">
+          <h2>Usage</h2>
+          <button className="btn" type="button" onClick={() => void load()}>
+            Refresh
+          </button>
+        </div>
+        <p className="muted">Per-user metering for future billing. No invoices yet — counts only.</p>
+        {error ? <p className="error">{error}</p> : null}
+        <table className="data">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Email</th>
+              <th>Event</th>
+              <th>Units</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((row) => (
+              <tr key={`${row.userId}-${row.eventType}`}>
+                <td>{row.name}</td>
+                <td>{row.email}</td>
+                <td>{row.eventType}</td>
+                <td>{row.units}</td>
+              </tr>
+            ))}
+            {items.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="muted">
+                  No usage recorded yet.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function AgentFab() {
-  const { demo } = useAuth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "bot"; content: string }[]>([
     { role: "bot", content: "Ask about kundli, dosha, match, or panchang." },
@@ -522,10 +561,6 @@ export function AgentFab() {
     setMessages((m) => [...m, { role: "user", content: next }]);
     setQ("");
     try {
-      if (demo || !hasApi()) {
-        setMessages((m) => [...m, { role: "bot", content: `Mock reply for: ${next}` }]);
-        return;
-      }
       const body = await api<{ reply: string }>("/v1/agent/chat", {
         method: "POST",
         body: { messages: [{ role: "user", content: next }], language: "en" },
@@ -535,7 +570,7 @@ export function AgentFab() {
       const code = (err as ApiError).code || "failed";
       const hint =
         code === "azure_openai_failed"
-          ? "Azure OpenAI request failed (check stage firewall / deployment). Try again in a moment."
+          ? "Assistant is temporarily unavailable. Try again in a moment."
           : `Error: ${code}`;
       setMessages((m) => [...m, { role: "bot", content: hint }]);
     }

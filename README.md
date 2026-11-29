@@ -1,6 +1,6 @@
 # Astro Office Web
 
-React + TypeScript client and Node/Express API for the Engineers Bay Astro Office preview.
+React + TypeScript client and Node/Express API for Engineers Bay **Astro Office** (production product).
 
 ## Quick start
 
@@ -13,8 +13,8 @@ npm run dev:preview
 
 Open http://127.0.0.1:5175
 
-- **Demo login:** `astro` / `demo123` (mock data, no API required for UI smoke)
-- **Google:** SocietyHub Web client; new emails register as `pending` until an admin approves them
+- **Sign in:** Google OAuth only (approved users). New emails stay `pending` until an admin approves them.
+- **Internal notes / cost sheet / local smoke:** see [`docs/INTERNAL.md`](docs/INTERNAL.md) — not linked from the product UI.
 
 **Live:**
 
@@ -26,11 +26,12 @@ Open http://127.0.0.1:5175
 
 | Area | Behavior |
 |------|----------|
-| Auth | Google OAuth + pending/approved/rejected gate; seed user is admin |
-| Users | Admin screen to approve/reject |
+| Auth | Google OAuth only + pending/approved/rejected gate; seed user is superadmin |
+| Users / Usage | Admin approve/reject + per-user usage metering (billing later) |
 | Clients | Name, place, DOB/TOB, lat/lng/tz, notes |
 | Astrology | `AstrologyProvider` → mock or Prokerala (+ TiDB `calc_cache`) |
 | Agent | `LlmProvider` → mock or Azure OpenAI stage (`gpt-4.1-mini`) |
+| Usage | `usage_events` per user (charts, match, panchang, agent, clients); `GET /v1/admin/usage` for billing prep |
 | UI | React + TypeScript, mobile drawer nav |
 
 ## Env

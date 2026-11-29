@@ -20,5 +20,7 @@ export function createUnavailableStore() {
     createClient: fail,
     getCalc: fail,
     setCalc: fail,
+    recordUsage: fail,
+    summarizeUsage: fail,
   };
 }
