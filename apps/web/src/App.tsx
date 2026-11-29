@@ -217,6 +217,7 @@ export function App() {
                   endpoint={endpoint.path}
                   live={capLive}
                   needsBirth={endpoint.needsBirth !== false}
+                  match={Boolean(endpoint.match)}
                 />
               ) : (
                 <ModuleShell screenId={screen} />

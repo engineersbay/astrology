@@ -104,6 +104,8 @@ test("capabilities + local numerology route", async () => {
   assert.equal(kp.status, 200);
 
   for (const path of [
+    "/v1/calc/kundli",
+    "/v1/calc/dosha",
     "/v1/calc/ashtakvarga",
     "/v1/calc/shodash",
     "/v1/calc/bhava",
@@ -118,6 +120,18 @@ test("capabilities + local numerology route", async () => {
       .send({ clientId: client.id });
     assert.equal(res.status, 200, path);
   }
+
+  const matchCalc = await request(app)
+    .post("/v1/calc/match")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ boyClientId: client.id, girlClientId: client.id });
+  assert.equal(matchCalc.status, 200);
+
+  const panchangCalc = await request(app)
+    .post("/v1/calc/panchang")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ date: "2026-01-01", lat: 19, lng: 72 });
+  assert.equal(panchangCalc.status, 200);
 
   const transit = await request(app)
     .post("/v1/calc/transit")

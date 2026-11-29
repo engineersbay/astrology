@@ -394,6 +394,27 @@ export function createApp({
     );
   }
 
+  calcRoute("/v1/calc/kundli", "chart_kundli", async (provider, req, user) =>
+    provider.getKundli(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/dosha", "chart_dosha", async (provider, req, user) =>
+    provider.getDosha(await resolveBirth(req.body, user, store)),
+  );
+  calcRoute("/v1/calc/match", "match", async (provider, req, user) => {
+    const boyId = req.body?.boyClientId ?? req.body?.clientId;
+    const girlId = req.body?.girlClientId ?? req.body?.partnerClientId ?? req.body?.clientId;
+    const a = await resolveBirth({ clientId: boyId, ...(req.body?.boy || {}) }, user, store);
+    const b = await resolveBirth({ clientId: girlId, ...(req.body?.girl || {}) }, user, store);
+    return provider.getMatch(a, b);
+  });
+  calcRoute("/v1/calc/panchang", "panchang", async (provider, req) =>
+    provider.getPanchang({
+      date: req.body?.date,
+      lat: Number(req.body?.lat ?? 19.076),
+      lng: Number(req.body?.lng ?? 72.8777),
+      tz: req.body?.tz || "+05:30",
+    }),
+  );
   calcRoute("/v1/calc/dasha", "chart_dasha", async (provider, req, user) =>
     provider.getDasha(await resolveBirth(req.body, user, store)),
   );

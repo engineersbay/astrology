@@ -2,9 +2,9 @@
 export const SCREEN_CAPABILITY: Record<string, string> = {
   horoscopes: "kundli",
   analysis: "dasha",
-  "report-viewer": "kundli",
-  "instant-chart": "kundli",
-  "print-email": "kundli",
+  "report-viewer": "dasha",
+  "instant-chart": "dasha",
+  "print-email": "dasha",
   match: "match",
   panchang: "panchang",
   muhurt: "muhurt",
@@ -24,17 +24,36 @@ export const SCREEN_CAPABILITY: Record<string, string> = {
   "tr-advanced": "transit",
   "tr-ruling": "transit",
   "tr-kp": "kpPredictions",
+  "tr-vital": "transit",
+  "tr-sarvatovedh": "transit",
+  "per-power": "ashtakvarga",
+  "per-tara": "dasha",
+  "per-rasi": "dasha",
+  "per-sarvato": "panchang",
+  biodata: "kundli",
+  babynames: "babynames",
+  biorhythms: "biorhythm",
+  calendar: "panchang",
+  tithicalendar: "panchang",
+  "new-ruling": "transit",
+  "new-lsrd": "kpPredictions",
+  "new-vedic": "panchang",
   "kp-prashna": "kpPrashna",
   "kp-cusps": "kpCusps",
   "kp-predictions": "kpPredictions",
   "kp-rectification": "kpCusps",
   "kp-subsub": "kpCusps",
   "kp-timing": "kpPredictions",
-  babynames: "babynames",
-  biorhythms: "biorhythm",
 };
 
-export const SCREEN_ENDPOINT: Record<string, { path: string; needsBirth?: boolean }> = {
+export type ScreenEndpoint = {
+  path: string;
+  needsBirth?: boolean;
+  /** Match screens need boy + girl client pickers. */
+  match?: boolean;
+};
+
+export const SCREEN_ENDPOINT: Record<string, ScreenEndpoint> = {
   analysis: { path: "dasha" },
   "report-viewer": { path: "dasha" },
   "instant-chart": { path: "dasha" },
@@ -48,7 +67,7 @@ export const SCREEN_ENDPOINT: Record<string, { path: string; needsBirth?: boolea
   "ws-bhava": { path: "bhava" },
   "ws-powergraphs": { path: "ashtakvarga" },
   "ws-horoscopes": { path: "kundli" },
-  "ws-matchmaking": { path: "match" },
+  "ws-matchmaking": { path: "match", match: true },
   "ws-prashna": { path: "kp/prashna" },
   "ws-balwan": { path: "kp/predictions" },
   "tr-current": { path: "transit", needsBirth: false },
@@ -56,12 +75,24 @@ export const SCREEN_ENDPOINT: Record<string, { path: string; needsBirth?: boolea
   "tr-advanced": { path: "transit", needsBirth: false },
   "tr-ruling": { path: "transit", needsBirth: false },
   "tr-kp": { path: "kp/predictions" },
+  "tr-vital": { path: "transit", needsBirth: false },
+  "tr-sarvatovedh": { path: "transit", needsBirth: false },
+  "per-power": { path: "ashtakvarga" },
+  "per-tara": { path: "dasha" },
+  "per-rasi": { path: "dasha" },
+  "per-sarvato": { path: "panchang", needsBirth: false },
+  biodata: { path: "kundli" },
+  babynames: { path: "babynames", needsBirth: false },
+  biorhythms: { path: "biorhythm" },
+  calendar: { path: "panchang", needsBirth: false },
+  tithicalendar: { path: "panchang", needsBirth: false },
+  "new-ruling": { path: "transit", needsBirth: false },
+  "new-lsrd": { path: "kp/predictions" },
+  "new-vedic": { path: "panchang", needsBirth: false },
   "kp-prashna": { path: "kp/prashna" },
   "kp-cusps": { path: "kp/cusps" },
   "kp-predictions": { path: "kp/predictions" },
   "kp-rectification": { path: "kp/cusps" },
   "kp-subsub": { path: "kp/cusps" },
   "kp-timing": { path: "kp/predictions" },
-  babynames: { path: "babynames", needsBirth: false },
-  biorhythms: { path: "biorhythm" },
 };

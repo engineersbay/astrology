@@ -11,6 +11,7 @@ type Props = {
   endpoint: string;
   live: boolean;
   needsBirth?: boolean;
+  match?: boolean;
   extraBody?: Record<string, unknown>;
 };
 
@@ -20,26 +21,33 @@ export function LiveModuleScreen({
   endpoint,
   live,
   needsBirth = true,
+  match = false,
   extraBody = {},
 }: Props) {
   const { clients } = useAuth();
   const { t, screenLabel } = useLang();
   const meta = MODULE_MOCK[screenId];
   const [clientId, setClientId] = useState<string>(clients[0] ? String(clients[0].id) : "");
+  const [partnerId, setPartnerId] = useState<string>(clients[1] ? String(clients[1].id) : clients[0] ? String(clients[0].id) : "");
   const [result, setResult] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!clientId && clients[0]) setClientId(String(clients[0].id));
-  }, [clients, clientId]);
+    if (!partnerId && clients[0]) setPartnerId(String(clients[1]?.id ?? clients[0].id));
+  }, [clients, clientId, partnerId]);
 
   async function run() {
     setBusy(true);
     setError("");
     try {
       const body: Record<string, unknown> = { ...extraBody };
-      if (needsBirth) {
+      if (match) {
+        if (!clientId || !partnerId) throw Object.assign(new Error("client_required"), { code: "client_required" });
+        body.boyClientId = Number(clientId);
+        body.girlClientId = Number(partnerId);
+      } else if (needsBirth) {
         if (!clientId) throw Object.assign(new Error("client_required"), { code: "client_required" });
         body.clientId = Number(clientId);
       }
@@ -54,6 +62,8 @@ export function LiveModuleScreen({
   }
 
   const selected: Client | undefined = clients.find((c) => String(c.id) === clientId);
+  const partner: Client | undefined = clients.find((c) => String(c.id) === partnerId);
+  const canRun = match ? Boolean(selected && partner) : needsBirth ? Boolean(selected) : true;
 
   return (
     <div className="app-body screen-enter">
@@ -63,7 +73,30 @@ export function LiveModuleScreen({
           <span className="badge-mock">{live ? t("live") : t("previewMock")}</span>
         </div>
         <p className="muted">{meta?.description || `Capability: ${capability}`}</p>
-        {needsBirth ? (
+        {match ? (
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 12 }}>
+            <div className="field" style={{ maxWidth: 360, flex: 1 }}>
+              <label>Boy / Person A</label>
+              <select value={clientId} onChange={(e) => setClientId(e.target.value)}>
+                {clients.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field" style={{ maxWidth: 360, flex: 1 }}>
+              <label>Girl / Person B</label>
+              <select value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
+                {clients.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : needsBirth ? (
           <div className="field" style={{ maxWidth: 360, marginTop: 12 }}>
             <label>Client</label>
             <select value={clientId} onChange={(e) => setClientId(e.target.value)}>
@@ -76,7 +109,7 @@ export function LiveModuleScreen({
           </div>
         ) : null}
         <div className="action-bar" style={{ marginTop: 12 }}>
-          <button className="btn btn-primary" type="button" disabled={busy || (needsBirth && !selected)} onClick={() => void run()}>
+          <button className="btn btn-primary" type="button" disabled={busy || !canRun} onClick={() => void run()}>
             {busy ? "Running…" : "Run"}
           </button>
         </div>
