@@ -213,6 +213,59 @@ test("mock and azure llm providers", async () => {
   });
   assert.equal(azureKundli.reply, "Azure says hi");
 
+  let capturedBody = null;
+  const azureWithClient = createAzureOpenAiProvider({
+    endpoint: "https://example.openai.azure.com/",
+    apiKey: "key",
+    deployment: "gpt-4.1-mini",
+    fetchImpl: async (_url, init) => {
+      capturedBody = JSON.parse(String(init.body));
+      return {
+        ok: true,
+        async json() {
+          return { choices: [{ message: { content: "Future dasha focus for Sandesh" } }] };
+        },
+      };
+    },
+  });
+  const clientChat = await azureWithClient.chatWithTools({
+    messages: [
+      { role: "user", content: "career timing?" },
+      { role: "assistant", content: "Mercury periods look busy." },
+      { role: "user", content: "this is in past, i would like to see future" },
+    ],
+    astrology,
+    clientContext: {
+      name: "Sandesh Salunke",
+      dob: "1990-03-14",
+      tob: "06:14:00",
+      place: "Ratnagiri",
+      lat: 17.72,
+      lng: 73.38,
+      tz: "+05:30",
+    },
+  });
+  assert.equal(clientChat.reply, "Future dasha focus for Sandesh");
+  assert.equal(clientChat.clientAttached, true);
+  assert.ok(capturedBody.messages.some((m) => /Sandesh Salunke/.test(m.content)));
+  assert.ok(capturedBody.messages.some((m) => m.role === "assistant"));
+  assert.equal(capturedBody.messages.filter((m) => m.role === "user").length, 2);
+
+  const mockClient = await mock.chatWithTools({
+    messages: [{ role: "user", content: "future career" }],
+    astrology,
+    clientContext: {
+      name: "Sandesh",
+      dob: "1990-03-14",
+      tob: "06:14:00",
+      place: "Ratnagiri",
+      lat: 17.72,
+      lng: 73.38,
+    },
+  });
+  assert.match(mockClient.reply, /Sandesh/);
+  assert.equal(mockClient.clientAttached, true);
+
   const azureFail = createAzureOpenAiProvider({
     endpoint: "https://example.openai.azure.com",
     apiKey: "key",

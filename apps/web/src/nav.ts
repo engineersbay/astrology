@@ -51,8 +51,8 @@ export const NAV: NavItem[] = [
   { id: "per-rasi", label: "Rasi Changes", group: "Personal" },
   { id: "per-sarvato", label: "Sarvato Chakra", group: "Personal" },
 
-  { id: "biodata", label: "BioData", group: "Useful" },
-  { id: "dataforms", label: "Data Entry Forms", group: "Useful" },
+  { id: "biodata", label: "BioData", group: "Useful", live: true },
+  { id: "dataforms", label: "Data Entry Forms", group: "Useful", live: true },
   { id: "babynames", label: "Baby Names", group: "Useful" },
   { id: "biorhythms", label: "Bio-Rhythms", group: "Useful" },
   { id: "calendar", label: "Calendar", group: "Useful" },
@@ -64,9 +64,9 @@ export const NAV: NavItem[] = [
 
   { id: "panchang", label: "Panchang", group: "Tabs", live: true },
   { id: "muhurt", label: "Muhurt", group: "Tabs" },
-  { id: "counseling", label: "Counseling", group: "Tabs" },
-  { id: "faq", label: "FAQ", group: "Tabs" },
-  { id: "maintenance", label: "Maintenance", group: "Tabs" },
+  { id: "counseling", label: "Counseling", group: "Tabs", live: true },
+  { id: "faq", label: "FAQ", group: "Tabs", live: true },
+  { id: "maintenance", label: "Maintenance", group: "Tabs", live: true },
 
   { id: "settings", label: "Settings", group: "System", superadminOnly: true },
   { id: "users", label: "Users", group: "System", live: true, staffOnly: true },

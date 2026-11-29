@@ -749,38 +749,124 @@ export function UsageScreen() {
   );
 }
 
+type AgentMsg = { role: "user" | "bot"; content: string };
+
+function agentStorageKey(clientId: string) {
+  return `astro-office:agent-session:${clientId || "none"}`;
+}
+
+function defaultAgentWelcome(clientName?: string): AgentMsg[] {
+  return [
+    {
+      role: "bot",
+      content: clientName
+        ? `${clientName}'s chart is attached. Ask about career, marriage, health, or upcoming dasha — I already have birth details.`
+        : "Select a client to attach their kundli, then ask about kundli, dosha, match, panchang, or future timing.",
+    },
+  ];
+}
+
+function loadAgentSession(clientId: string): AgentMsg[] {
+  try {
+    const raw = sessionStorage.getItem(agentStorageKey(clientId));
+    if (!raw) return defaultAgentWelcome();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length ? parsed : defaultAgentWelcome();
+  } catch {
+    return defaultAgentWelcome();
+  }
+}
+
+function saveAgentSession(clientId: string, messages: AgentMsg[]) {
+  try {
+    sessionStorage.setItem(agentStorageKey(clientId), JSON.stringify(messages.slice(-40)));
+  } catch {
+    // ignore quota
+  }
+}
+
 export function AgentFab() {
   const { clients } = useAuth();
   const [open, setOpen] = useState(false);
   const [clientId, setClientId] = useState<string>("");
-  const [messages, setMessages] = useState<{ role: "user" | "bot"; content: string }[]>([
-    { role: "bot", content: "Ask about kundli, dosha, match, or panchang. Optionally scope to a client." },
-  ]);
+  const [messages, setMessages] = useState<AgentMsg[]>(() => loadAgentSession(""));
   const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!clientId && clients[0]) setClientId(String(clients[0].id));
+  }, [clients, clientId]);
+
+  useEffect(() => {
+    const client = clients.find((c) => String(c.id) === clientId);
+    const key = agentStorageKey(clientId);
+    const raw = sessionStorage.getItem(key);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as AgentMsg[];
+        if (Array.isArray(parsed) && parsed.length) {
+          setMessages(parsed);
+          return;
+        }
+      } catch {
+        // fall through to welcome
+      }
+    }
+    const welcome = defaultAgentWelcome(client?.name);
+    setMessages(welcome);
+    saveAgentSession(clientId, welcome);
+  }, [clientId, clients]);
+
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+  }, [messages, open]);
 
   async function send(text: string) {
     const next = text.trim();
-    if (!next) return;
-    setMessages((m) => [...m, { role: "user", content: next }]);
+    if (!next || busy) return;
+    const history = [...messages, { role: "user" as const, content: next }];
+    setMessages(history);
+    saveAgentSession(clientId, history);
     setQ("");
+    setBusy(true);
     try {
+      const apiMessages = history
+        .filter((m) => m.role === "user" || m.role === "bot")
+        .map((m) => ({
+          role: m.role === "bot" ? "assistant" : "user",
+          content: m.content,
+        }));
       const body = await api<{ reply: string }>("/v1/agent/chat", {
         method: "POST",
         body: {
-          messages: [{ role: "user", content: next }],
+          messages: apiMessages,
           language: "en",
           clientId: clientId ? Number(clientId) : undefined,
         },
       });
-      setMessages((m) => [...m, { role: "bot", content: body.reply }]);
+      const withReply = [...history, { role: "bot" as const, content: body.reply }];
+      setMessages(withReply);
+      saveAgentSession(clientId, withReply);
     } catch (err) {
       const code = (err as ApiError).code || "failed";
       const hint =
         code === "azure_openai_failed"
           ? "Assistant is temporarily unavailable. Try again in a moment."
           : `Error: ${code}`;
-      setMessages((m) => [...m, { role: "bot", content: hint }]);
+      const withErr = [...history, { role: "bot" as const, content: hint }];
+      setMessages(withErr);
+      saveAgentSession(clientId, withErr);
+    } finally {
+      setBusy(false);
     }
+  }
+
+  function clearSession() {
+    const client = clients.find((c) => String(c.id) === clientId);
+    const welcome = defaultAgentWelcome(client?.name);
+    setMessages(welcome);
+    saveAgentSession(clientId, welcome);
   }
 
   return (
@@ -791,9 +877,14 @@ export function AgentFab() {
       <div className={`agent-chat ${open ? "open" : ""}`}>
         <div className="agent-chat-head">
           <strong>Astro Agent</strong>
-          <button type="button" onClick={() => setOpen(false)}>
-            ✕
-          </button>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <button type="button" className="btn" style={{ padding: "2px 8px", fontSize: "0.75rem" }} onClick={clearSession}>
+              New chat
+            </button>
+            <button type="button" onClick={() => setOpen(false)}>
+              ✕
+            </button>
+          </div>
         </div>
         <div style={{ padding: "8px 12px" }}>
           <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ width: "100%" }}>
@@ -804,8 +895,13 @@ export function AgentFab() {
               </option>
             ))}
           </select>
+          {clientId ? (
+            <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.78rem" }}>
+              Chart attached · session remembered
+            </p>
+          ) : null}
         </div>
-        <div className="agent-chat-body">
+        <div className="agent-chat-body" ref={bodyRef}>
           {messages.map((m, i) => (
             <div key={i} className={`agent-msg ${m.role === "user" ? "user" : "bot"}`}>
               {m.content}
@@ -819,9 +915,9 @@ export function AgentFab() {
             void send(q);
           }}
         >
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask…" />
-          <button className="btn btn-primary" type="submit">
-            Send
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about the future…" disabled={busy} />
+          <button className="btn btn-primary" type="submit" disabled={busy}>
+            {busy ? "…" : "Send"}
           </button>
         </form>
       </div>

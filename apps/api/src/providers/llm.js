@@ -1,54 +1,117 @@
+function birthFromClientContext(clientContext) {
+  if (!clientContext?.dob || !clientContext?.tob) return null;
+  return {
+    name: clientContext.name || "Client",
+    dob: clientContext.dob,
+    tob: clientContext.tob,
+    lat: Number(clientContext.lat ?? 19.076),
+    lng: Number(clientContext.lng ?? 72.8777),
+    tz: clientContext.tz || "+05:30",
+    ayanamsa: clientContext.ayanamsa || "lahiri",
+    place: clientContext.place || "",
+  };
+}
+
+function normalizeChatMessages(messages = []) {
+  return (messages || [])
+    .map((m) => {
+      const roleRaw = String(m?.role || "");
+      const role = roleRaw === "bot" || roleRaw === "assistant" ? "assistant" : roleRaw === "system" ? "system" : "user";
+      const content = String(m?.content || "").trim();
+      if (!content || (role !== "user" && role !== "assistant" && role !== "system")) return null;
+      return { role, content };
+    })
+    .filter(Boolean)
+    .slice(-24);
+}
+
+function clientProfileBlock(clientContext) {
+  if (!clientContext) return "";
+  return [
+    "Attached client profile (already known — never ask for birth details again):",
+    `Name: ${clientContext.name || "—"}`,
+    `DOB: ${clientContext.dob || "—"}`,
+    `TOB: ${clientContext.tob || "—"}`,
+    `Place: ${clientContext.place || "—"}`,
+    `Coordinates: ${clientContext.lat ?? "—"}, ${clientContext.lng ?? "—"}`,
+    `Timezone: ${clientContext.tz || "+05:30"}`,
+    `Ayanamsa: ${clientContext.ayanamsa || "lahiri"}`,
+    `Gender: ${clientContext.gender || "—"}`,
+  ].join("\n");
+}
+
+async function gatherToolContext({ astrology, text, birth }) {
+  if (!astrology) return "";
+  const wantsPanchang = /panchang|tithi|muhurt|today|festival/.test(text);
+  const wantsMatch = /match|guna|compat|marriage matching/.test(text);
+  const wantsDosha = /dosha|mangal/.test(text);
+  const wantsDasha = /dasha|future|timing|career|period|antardasha|mahadasha|prediction|when|next/.test(text);
+  const wantsKundli = /kundli|chart|horoscope|lagna|rasi|planet|house|cusp|kp|rectif/.test(text);
+
+  const sample = birth || {
+    name: "Sample",
+    dob: "1990-01-15",
+    tob: "10:30:00",
+    lat: 19.076,
+    lng: 72.8777,
+    tz: "+05:30",
+  };
+
+  try {
+    if (wantsPanchang) {
+      return JSON.stringify(
+        await astrology.getPanchang({
+          date: new Date().toISOString().slice(0, 10),
+          lat: sample.lat,
+          lng: sample.lng,
+          tz: sample.tz,
+        }),
+      );
+    }
+    if (wantsMatch) {
+      return JSON.stringify(
+        await astrology.getMatch(sample, { ...sample, name: "Partner", dob: "1992-05-20" }),
+      );
+    }
+    if (wantsDosha && astrology.getDosha) {
+      return JSON.stringify(await astrology.getDosha(sample));
+    }
+    if (wantsDasha && astrology.getDasha) {
+      return JSON.stringify(await astrology.getDasha(sample));
+    }
+    if ((wantsKundli || wantsDasha || birth) && astrology.getKundli) {
+      return JSON.stringify(await astrology.getKundli(sample));
+    }
+  } catch (err) {
+    return JSON.stringify({ tool_error: err?.code || err?.message || "tool_failed" });
+  }
+  return "";
+}
+
 export function createMockLlmProvider() {
   return {
     name: "mock",
-    async chatWithTools({ messages, astrology, language }) {
-      const last = [...(messages || [])].reverse().find((m) => m.role === "user");
+    async chatWithTools({ messages, astrology, language, clientContext }) {
+      const normalized = normalizeChatMessages(messages);
+      const last = [...normalized].reverse().find((m) => m.role === "user");
       const text = String(last?.content || "").toLowerCase();
-      let toolResult = null;
-      if (astrology && /panchang|tithi/.test(text)) {
-        toolResult = await astrology.getPanchang({
-          date: new Date().toISOString().slice(0, 10),
-          lat: 19.076,
-          lng: 72.8777,
-          tz: "+05:30",
-        });
-      } else if (astrology && /match|guna|compat/.test(text)) {
-        const sample = {
-          name: "Sample",
-          dob: "1990-01-15",
-          tob: "10:30:00",
-          lat: 19.076,
-          lng: 72.8777,
-          tz: "+05:30",
-        };
-        toolResult = await astrology.getMatch(sample, { ...sample, name: "Partner", dob: "1992-05-20" });
-      } else if (astrology && /dosha|mangal/.test(text)) {
-        toolResult = await astrology.getDosha({
-          name: "Sample",
-          dob: "1990-01-15",
-          tob: "10:30:00",
-          lat: 19.076,
-          lng: 72.8777,
-          tz: "+05:30",
-        });
-      } else if (astrology && /kundli|chart|horoscope/.test(text)) {
-        toolResult = await astrology.getKundli({
-          name: "Sample",
-          dob: "1990-01-15",
-          tob: "10:30:00",
-          lat: 19.076,
-          lng: 72.8777,
-          tz: "+05:30",
-        });
-      }
+      const birth = birthFromClientContext(clientContext);
+      const toolResultRaw = await gatherToolContext({ astrology, text, birth });
+      const toolResult = toolResultRaw ? JSON.parse(toolResultRaw) : null;
+      const who = birth?.name || "the client";
       const reply =
         language === "hi"
-          ? "यह मॉक एजेंट उत्तर है। लाइव Azure कनेक्ट होने पर वास्तविक व्याख्या मिलेगी।"
-          : "Mock agent reply. Connect Azure OpenAI for live interpretations.";
+          ? birth
+            ? `${who} की कुंडली संदर्भ में यह मॉक उत्तर है। भविष्य के लिए वर्तमान दशा पर ध्यान दें।`
+            : "यह मॉक एजेंट उत्तर है। क्लाइंट चुनें या Azure कनेक्ट करें।"
+          : birth
+            ? `Using attached chart for ${who} (${birth.dob} ${birth.tob}, ${birth.place || "place n/a"}). Mock future guidance: focus on current dasha themes; ask about career, marriage, or health for a sharper answer.`
+            : "Mock agent reply. Select a client to attach birth details, or connect Azure OpenAI for live interpretations.";
       return {
         provider: "mock",
         reply: toolResult ? `${reply}\n\nTool data: ${JSON.stringify(toolResult).slice(0, 1200)}` : reply,
         toolResult,
+        clientAttached: Boolean(birth),
       };
     },
   };
@@ -65,43 +128,31 @@ export function createAzureOpenAiProvider({
 
   return {
     name: "azure",
-    async chatWithTools({ messages, astrology, language, user }) {
+    async chatWithTools({ messages, astrology, language, user, clientContext }) {
+      const birth = birthFromClientContext(clientContext);
+      const profile = clientProfileBlock(clientContext);
       const system = [
-        "You are Astro Office assistant for Vedic astrology.",
-        "Prefer concise answers. Use tool results when provided in context.",
+        "You are Astro Office assistant for Vedic / KP astrology.",
+        "Keep a continuous counseling session: use prior turns; do not restart from scratch.",
+        "Prefer concise, practical answers with near-term and future timing when asked.",
+        "If a client profile is attached, NEVER ask for date/time/place of birth again — use that profile.",
+        "If the user says something is in the past and wants the future, shift to upcoming dasha/transit windows.",
         `User language preference: ${language || "en"}.`,
         user?.name ? `Speaking with ${user.name}.` : "",
+        profile,
       ]
         .filter(Boolean)
-        .join(" ");
+        .join("\n");
 
-      let toolContext = "";
-      const last = [...(messages || [])].reverse().find((m) => m.role === "user");
+      const normalized = normalizeChatMessages(messages);
+      const last = [...normalized].reverse().find((m) => m.role === "user");
       const text = String(last?.content || "").toLowerCase();
-      if (astrology) {
-        if (/panchang|tithi/.test(text)) {
-          toolContext = JSON.stringify(
-            await astrology.getPanchang({
-              date: new Date().toISOString().slice(0, 10),
-              lat: 19.076,
-              lng: 72.8777,
-              tz: "+05:30",
-            }),
-          );
-        } else if (/kundli|chart|horoscope|dosha|mangal/.test(text)) {
-          const birth = {
-            name: "Client",
-            dob: "1990-01-15",
-            tob: "10:30:00",
-            lat: 19.076,
-            lng: 72.8777,
-            tz: "+05:30",
-          };
-          toolContext = JSON.stringify(
-            /dosha|mangal/.test(text) ? await astrology.getDosha(birth) : await astrology.getKundli(birth),
-          );
-        }
-      }
+      // If a client is attached, always try to load chart/dasha context for grounded answers.
+      const toolContext = await gatherToolContext({
+        astrology,
+        text: birth ? `${text} kundli dasha future` : text,
+        birth,
+      });
 
       const url = `${base}/openai/deployments/${deployment}/chat/completions?api-version=${apiVersion}`;
       const res = await fetchImpl(url, {
@@ -113,11 +164,13 @@ export function createAzureOpenAiProvider({
         body: JSON.stringify({
           messages: [
             { role: "system", content: system },
-            ...(toolContext ? [{ role: "system", content: `Astrology tool data:\n${toolContext}` }] : []),
-            ...(messages || []).map((m) => ({ role: m.role, content: String(m.content || "") })),
+            ...(toolContext
+              ? [{ role: "system", content: `Astrology tool data for the attached/current query:\n${toolContext.slice(0, 12000)}` }]
+              : []),
+            ...normalized,
           ],
           temperature: 0.4,
-          max_tokens: 800,
+          max_tokens: 1000,
         }),
       });
       if (!res.ok) {
@@ -136,7 +189,7 @@ export function createAzureOpenAiProvider({
       }
       const json = await res.json();
       const reply = json.choices?.[0]?.message?.content || "";
-      return { provider: "azure", reply, raw: json };
+      return { provider: "azure", reply, raw: json, clientAttached: Boolean(birth) };
     },
   };
 }
