@@ -121,9 +121,17 @@ export function createAzureOpenAiProvider({
         }),
       });
       if (!res.ok) {
+        let detail = "";
+        try {
+          detail = await res.text();
+        } catch {
+          detail = "";
+        }
         const err = new Error("azure_openai_failed");
         err.code = "azure_openai_failed";
         err.status = res.status;
+        err.detail = detail.slice(0, 500);
+        console.error("azure_openai_failed", res.status, err.detail);
         throw err;
       }
       const json = await res.json();

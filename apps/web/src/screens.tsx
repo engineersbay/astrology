@@ -532,7 +532,12 @@ export function AgentFab() {
       });
       setMessages((m) => [...m, { role: "bot", content: body.reply }]);
     } catch (err) {
-      setMessages((m) => [...m, { role: "bot", content: `Error: ${(err as ApiError).code || "failed"}` }]);
+      const code = (err as ApiError).code || "failed";
+      const hint =
+        code === "azure_openai_failed"
+          ? "Azure OpenAI request failed (check stage firewall / deployment). Try again in a moment."
+          : `Error: ${code}`;
+      setMessages((m) => [...m, { role: "bot", content: hint }]);
     }
   }
 
