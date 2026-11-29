@@ -1,9 +1,10 @@
+import { useLang } from "./i18n";
 import { MODULE_MOCK } from "./mock-catalog";
-import { t } from "./i18n";
 
 export function ModuleShell({ screenId }: { screenId: string }) {
+  const { t, screenLabel } = useLang();
   const meta = MODULE_MOCK[screenId];
-  const title = meta?.title || screenId;
+  const title = screenLabel(screenId) || meta?.title || screenId;
   const description = meta?.description || "Module preview from the classic Astro-Office presentation.";
   const sample = meta?.sample || "Sample content coming soon.";
 

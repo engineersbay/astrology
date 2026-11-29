@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, googleClientId, hasApi, setToken, type ApiError, type Client, type User } from "./api";
 import { isStaff, useAuth } from "./auth";
+import { useLang } from "./i18n";
 import { DASHBOARD_GROUPS, LIVE_SCREEN_IDS } from "./nav";
 
 function authMessage(code?: string) {
@@ -117,29 +118,32 @@ export function LoginScreen() {
 
 export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => void }) {
   const { user, clients } = useAuth();
+  const { t, screenLabel, groupLabel } = useLang();
   const staff = isStaff(user?.role);
+
+  const agents = [
+    ["horoscopes", t("kundliAgent"), t("kundliAgentBlurb")],
+    ["match", t("matchAgent"), t("matchAgentBlurb")],
+    ["panchang", t("panchangAgent"), t("panchangAgentBlurb")],
+    ...(staff
+      ? [
+          ["settings", screenLabel("settings"), t("settingsBlurb")],
+          ["users", screenLabel("users"), t("usersBlurb")],
+          ["usage", screenLabel("usage"), t("usageBlurb")],
+        ]
+      : []),
+  ] as const;
 
   return (
     <div className="app-body screen-enter">
       <div className="dash-home">
         <div className="panel">
           <div className="panel-title">
-            <h2>Welcome, {user?.name}</h2>
+            <h2>{t("welcome", { name: user?.name || "" })}</h2>
           </div>
-          <p className="muted">Clients: {clients.length}. Live modules run Prokerala/Azure; others open as Preview (mock).</p>
+          <p className="muted">{t("clientsLine", { count: clients.length })}</p>
           <div className="agent-grid" style={{ marginTop: 12 }}>
-            {[
-              ["horoscopes", "Kundli Agent", "Open birth chart, planets & dosha"],
-              ["match", "Match Agent", "Guna Milan score"],
-              ["panchang", "Panchang Agent", "Tithi, nakshatra, rahukaal"],
-              ...(staff
-                ? [
-                    ["settings", "Settings", "Docs + provider overrides"],
-                    ["users", "Users", "Approve Google accounts"],
-                    ["usage", "Usage", "INR metering"],
-                  ]
-                : []),
-            ].map(([id, title, desc]) => (
+            {agents.map(([id, title, desc]) => (
               <button key={id} className="agent-card" type="button" onClick={() => onNavigate(id)}>
                 <div className="agent-icon">{title[0]}</div>
                 <div>
@@ -153,13 +157,13 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
         {Object.entries(DASHBOARD_GROUPS).map(([group, items]) => (
           <div className="panel" key={group} style={{ marginTop: 12 }}>
             <div className="panel-title">
-              <h2>{group}</h2>
+              <h2>{groupLabel(group)}</h2>
             </div>
             <div className="module-grid">
               {items.map((item) => (
                 <button key={item.id} type="button" className="module-tile" onClick={() => onNavigate(item.screen)}>
-                  <strong>{item.label}</strong>
-                  <span className="muted">{LIVE_SCREEN_IDS.has(item.screen) ? "Live" : "Preview (mock)"}</span>
+                  <strong>{screenLabel(item.screen)}</strong>
+                  <span className="muted">{LIVE_SCREEN_IDS.has(item.screen) ? t("live") : t("previewMock")}</span>
                 </button>
               ))}
             </div>

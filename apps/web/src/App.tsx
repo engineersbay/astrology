@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isStaff, useAuth } from "./auth";
-import { getLang, LANG_OPTIONS, setLang, type Lang } from "./i18n";
+import { LANG_OPTIONS, useLang } from "./i18n";
 import { ModuleShell } from "./module-shell";
-import { LIVE_SCREEN_IDS, NAV, navLabel } from "./nav";
+import { LIVE_SCREEN_IDS, NAV } from "./nav";
 import {
   AgentFab,
   DashboardScreen,
@@ -27,9 +27,9 @@ const LIVE_RENDERERS: Record<string, (props: { onNavigate: (id: string) => void 
 
 export function App() {
   const { user, loading, logout } = useAuth();
+  const { lang, setLanguage, t, screenLabel, groupLabel } = useLang();
   const [screen, setScreen] = useState("dashboard");
   const [navOpen, setNavOpen] = useState(false);
-  const [lang, setLangState] = useState<Lang>(() => getLang());
   const staff = isStaff(user?.role);
 
   useEffect(() => {
@@ -43,6 +43,10 @@ export function App() {
   useEffect(() => {
     document.body.style.overflow = navOpen ? "hidden" : "";
   }, [navOpen]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   function go(id: string) {
     setScreen(id);
@@ -65,7 +69,7 @@ export function App() {
     return (
       <div className="auth-loading">
         <div className="auth-loading-mark">Astro Office</div>
-        <p>Loading…</p>
+        <p>{t("loading")}</p>
       </div>
     );
   }
@@ -78,7 +82,7 @@ export function App() {
   const tabIds = ["dashboard", "horoscopes", "match", "panchang", "settings", "users", "usage"];
 
   return (
-    <div className={`proto-shell ${navOpen ? "nav-open" : ""}`}>
+    <div className={`proto-shell ${navOpen ? "nav-open" : ""}`} key={lang}>
       <button
         type="button"
         className="nav-backdrop"
@@ -99,7 +103,7 @@ export function App() {
         <div id="screen-nav">
           {Object.entries(groups).map(([group, items]) => (
             <div key={group}>
-              <div className="nav-group-title">{group}</div>
+              <div className="nav-group-title">{groupLabel(group)}</div>
               {items.map((item) => (
                 <button
                   key={item.id}
@@ -107,9 +111,9 @@ export function App() {
                   className={`nav-item ${screen === item.id ? "active" : ""}`}
                   onClick={() => go(item.id)}
                 >
-                  {item.label}
+                  {screenLabel(item.id)}
                   {!LIVE_SCREEN_IDS.has(item.id) && item.id !== "settings" ? (
-                    <span className="nav-mock-dot" title="Preview (mock)" />
+                    <span className="nav-mock-dot" title={t("previewMock")} />
                   ) : null}
                 </button>
               ))}
@@ -131,20 +135,13 @@ export function App() {
               ☰
             </button>
             <div className="topbar-titles">
-              <strong>{navLabel(screen)}</strong>
+              <strong>{screenLabel(screen)}</strong>
             </div>
           </div>
           <div className="topbar-right" style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
-              Lang
-              <select
-                value={lang}
-                onChange={(e) => {
-                  const next = e.target.value as Lang;
-                  setLang(next);
-                  setLangState(next);
-                }}
-              >
+              {t("language")}
+              <select value={lang} onChange={(e) => setLanguage(e.target.value as typeof lang)}>
                 {LANG_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}
@@ -161,26 +158,26 @@ export function App() {
             <div className="app-chrome">
               <div className="app-toolbar">
                 <div className="brand-mini">Astro Office</div>
-                <button type="button" className="tool-btn" title="Dashboard" onClick={() => go("dashboard")}>
+                <button type="button" className="tool-btn" title={screenLabel("dashboard")} onClick={() => go("dashboard")}>
                   ⌂
                 </button>
-                <button type="button" className="tool-btn" title="Horoscopes" onClick={() => go("horoscopes")}>
+                <button type="button" className="tool-btn" title={screenLabel("horoscopes")} onClick={() => go("horoscopes")}>
                   ✦
                 </button>
-                <button type="button" className="tool-btn" title="Match" onClick={() => go("match")}>
+                <button type="button" className="tool-btn" title={screenLabel("match")} onClick={() => go("match")}>
                   ♡
                 </button>
-                <button type="button" className="tool-btn" title="Panchang" onClick={() => go("panchang")}>
+                <button type="button" className="tool-btn" title={screenLabel("panchang")} onClick={() => go("panchang")}>
                   ☀
                 </button>
                 {staff ? (
-                  <button type="button" className="tool-btn" title="Settings" onClick={() => go("settings")}>
+                  <button type="button" className="tool-btn" title={screenLabel("settings")} onClick={() => go("settings")}>
                     ⚙
                   </button>
                 ) : null}
                 <div style={{ flex: 1 }} />
                 <button type="button" className="btn" onClick={logout}>
-                  Sign out
+                  {t("signOut")}
                 </button>
               </div>
               <div className="app-tabs">
@@ -188,7 +185,7 @@ export function App() {
                   .filter((n) => tabIds.includes(n.id))
                   .map((n) => (
                     <button key={n.id} type="button" className={screen === n.id ? "active" : ""} onClick={() => go(n.id)}>
-                      {n.label}
+                      {screenLabel(n.id)}
                     </button>
                   ))}
               </div>
@@ -196,7 +193,7 @@ export function App() {
               <div className="app-status">
                 <span>{user.email}</span>
                 <span>{user.role}</span>
-                <span>{LIVE_SCREEN_IDS.has(screen) || screen === "settings" ? "Live" : "Preview (mock)"}</span>
+                <span>{LIVE_SCREEN_IDS.has(screen) || screen === "settings" ? t("live") : t("previewMock")}</span>
               </div>
               <AgentFab />
             </div>
