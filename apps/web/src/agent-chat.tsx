@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api, type ApiError } from "./api";
 import { useAuth } from "./auth";
 
@@ -326,7 +327,7 @@ export function AgentFab() {
 
   const showQuick = !busy && !loadingHistory && historyMeta.turns === 0;
 
-  return (
+  const ui = (
     <>
       <button type="button" className="agent-fab" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         ✦ <span>Agent</span>
@@ -465,4 +466,6 @@ export function AgentFab() {
       </div>
     </>
   );
+
+  return createPortal(ui, document.body);
 }
