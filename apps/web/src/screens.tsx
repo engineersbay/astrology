@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, googleClientId, hasApi, setToken, type ApiError, type Client, type User } from "./api";
-import { isStaff, useAuth } from "./auth";
+import { isStaff, isSuperAdmin, useAuth } from "./auth";
 import { loadCapabilities, screenIsLive, type CapInfo } from "./capabilities";
 import { useLang } from "./i18n";
 import { DASHBOARD_GROUPS, LIVE_SCREEN_IDS } from "./nav";
@@ -12,11 +12,35 @@ function authMessage(code?: string) {
   return "Google sign-in failed.";
 }
 
+/** GIS initialize() may only run once per page load (survives Strict Mode remounts). */
+let gisInitialized = false;
+
 export function LoginScreen() {
   const { enterSession, authError, setAuthError } = useAuth();
   const slotRef = useRef<HTMLDivElement>(null);
-  const gisInit = useRef(false);
   const googleReady = hasApi() && Boolean(googleClientId);
+  const credentialHandler = useRef<(response: { credential: string }) => void>(() => {});
+
+  credentialHandler.current = async (response) => {
+    try {
+      const body = await api<{ token: string; user: User }>("/v1/auth/google", {
+        method: "POST",
+        auth: false,
+        body: { idToken: response.credential },
+      });
+      setToken(body.token);
+      // Enter session immediately so UI leaves the login gate even if clients fail.
+      enterSession(body.user, []);
+      try {
+        const clients = await api<{ clients: Client[] }>("/v1/clients");
+        enterSession(body.user, clients.clients || []);
+      } catch {
+        // Token + user already applied; clients can refresh after navigation.
+      }
+    } catch (err) {
+      setAuthError(authMessage((err as ApiError).code));
+    }
+  };
 
   useEffect(() => {
     if (!googleReady || !slotRef.current) return;
@@ -25,6 +49,13 @@ export function LoginScreen() {
       try {
         if (!window.google?.accounts?.id) {
           await new Promise<void>((resolve, reject) => {
+            const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+            if (existing) {
+              existing.addEventListener("load", () => resolve());
+              existing.addEventListener("error", () => reject(new Error("gis")));
+              if (window.google?.accounts?.id) resolve();
+              return;
+            }
             const script = document.createElement("script");
             script.src = "https://accounts.google.com/gsi/client";
             script.async = true;
@@ -34,25 +65,14 @@ export function LoginScreen() {
           });
         }
         if (cancelled || !slotRef.current || !window.google?.accounts?.id) return;
-        if (!gisInit.current) {
+        if (!gisInitialized) {
           window.google.accounts.id.initialize({
             client_id: googleClientId,
-            callback: async (response) => {
-              try {
-                const body = await api<{ token: string; user: User }>("/v1/auth/google", {
-                  method: "POST",
-                  auth: false,
-                  body: { idToken: response.credential },
-                });
-                setToken(body.token);
-                const clients = await api<{ clients: Client[] }>("/v1/clients");
-                enterSession(body.user, clients.clients || []);
-              } catch (err) {
-                setAuthError(authMessage((err as ApiError).code));
-              }
+            callback: (response) => {
+              void credentialHandler.current(response);
             },
           });
-          gisInit.current = true;
+          gisInitialized = true;
         }
         slotRef.current.innerHTML = "";
         window.google.accounts.id.renderButton(slotRef.current, {
@@ -62,13 +82,13 @@ export function LoginScreen() {
           text: "signin_with",
         });
       } catch {
-        setAuthError("Could not load Google Sign-In.");
+        if (!cancelled) setAuthError("Could not load Google Sign-In.");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [enterSession, googleReady, setAuthError]);
+  }, [googleReady, setAuthError]);
 
   return (
     <div className="auth-gate">
@@ -121,6 +141,7 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
   const { user, clients } = useAuth();
   const { t, screenLabel, groupLabel } = useLang();
   const staff = isStaff(user?.role);
+  const superadmin = isSuperAdmin(user?.role);
   const [capabilities, setCapabilities] = useState<Record<string, CapInfo>>({});
 
   useEffect(() => {
@@ -131,9 +152,9 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (id: string) => vo
     ["horoscopes", t("kundliAgent"), t("kundliAgentBlurb")],
     ["match", t("matchAgent"), t("matchAgentBlurb")],
     ["panchang", t("panchangAgent"), t("panchangAgentBlurb")],
+    ...(superadmin ? [["settings", screenLabel("settings"), t("settingsBlurb")] as const] : []),
     ...(staff
       ? [
-          ["settings", screenLabel("settings"), t("settingsBlurb")],
           ["users", screenLabel("users"), t("usersBlurb")],
           ["usage", screenLabel("usage"), t("usageBlurb")],
         ]

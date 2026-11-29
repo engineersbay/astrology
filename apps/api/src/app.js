@@ -251,7 +251,7 @@ export function createApp({
   app.get(
     "/v1/admin/settings",
     asyncRoute(async (req, res) => {
-      await requireAdmin(req, config, store);
+      await requireSuperAdmin(req, config, store);
       if (!store.available) throw new AppError(503, "database_unavailable");
       const settingsMap = await store.getAppSettings();
       res.json(publicSettingsView(config, settingsMap));

@@ -42,9 +42,11 @@ function buildAdapter(name, config, fetchImpl) {
         fetchImpl,
       });
     case "astrologyapi":
-      if (!config.astrologyApiUserId || !config.astrologyApiKey) return null;
+      // ak- trial tokens need only ASTROLOGYAPI_API_KEY; legacy keys need userId + apiKey.
+      if (!config.astrologyApiKey) return null;
+      if (!config.astrologyApiUserId && !String(config.astrologyApiKey).startsWith("ak-")) return null;
       return createAstrologyApiProvider({
-        userId: config.astrologyApiUserId,
+        userId: config.astrologyApiUserId || "",
         apiKey: config.astrologyApiKey,
         fetchImpl,
         baseUrl: config.astrologyApiBaseUrl || undefined,

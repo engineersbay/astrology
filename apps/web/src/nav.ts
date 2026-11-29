@@ -4,6 +4,7 @@ export type NavItem = {
   group: string;
   live?: boolean;
   staffOnly?: boolean;
+  superadminOnly?: boolean;
   superOnly?: boolean;
 };
 
@@ -67,7 +68,7 @@ export const NAV: NavItem[] = [
   { id: "faq", label: "FAQ", group: "Tabs" },
   { id: "maintenance", label: "Maintenance", group: "Tabs" },
 
-  { id: "settings", label: "Settings", group: "System", staffOnly: true },
+  { id: "settings", label: "Settings", group: "System", superadminOnly: true },
   { id: "users", label: "Users", group: "System", live: true, staffOnly: true },
   { id: "usage", label: "Usage", group: "System", live: true, staffOnly: true },
 ];

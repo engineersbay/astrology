@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type ApiError } from "./api";
-import { isStaff, useAuth } from "./auth";
+import { isSuperAdmin, useAuth } from "./auth";
 
 type SettingItem = {
   key: string;
@@ -11,21 +11,16 @@ type SettingItem = {
   value: string;
 };
 
-function isSuper(role?: string) {
-  return role === "superadmin";
-}
-
 export function SettingsScreen() {
   const { user } = useAuth();
-  const staff = isStaff(user?.role);
-  const superadmin = isSuper(user?.role);
+  const superadmin = isSuperAdmin(user?.role);
   const [items, setItems] = useState<SettingItem[]>([]);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    if (!staff) return;
+    if (!superadmin) return;
     setError("");
     try {
       const body = await api<{ items: SettingItem[] }>("/v1/admin/settings");
@@ -37,7 +32,7 @@ export function SettingsScreen() {
 
   useEffect(() => {
     void load();
-  }, [staff]);
+  }, [superadmin]);
 
   function valueFor(key: string) {
     return items.find((i) => i.key === key);
@@ -122,11 +117,11 @@ export function SettingsScreen() {
     }
   }
 
-  if (!staff) {
+  if (!superadmin) {
     return (
       <div className="app-body screen-enter">
         <div className="panel">
-          <p className="error">Admin access required.</p>
+          <p className="error">Superadmin access required.</p>
         </div>
       </div>
     );
@@ -165,17 +160,14 @@ export function SettingsScreen() {
         <div className="panel-title">
           <h2>Provider overrides</h2>
         </div>
-        <p className="muted">
-          Overrides Render env until cleared. Empty string on save removes the DB override.
-          {superadmin ? "" : " View only — superadmin required to edit."}
-        </p>
+        <p className="muted">Overrides Render env until cleared. Empty string on save removes the DB override.</p>
 
         <h3 style={{ marginTop: 16 }}>Astrology vendors (adapter chain)</h3>
         <p className="muted">Ordered ASTROLOGY_VENDORS wins when set (e.g. prokerala,astrologyapi,local,mock).</p>
         <div className="form-grid">
           <div className="field">
             <label>ASTROLOGY_PROVIDER</label>
-            <select name="ASTROLOGY_PROVIDER" defaultValue={astrologyProvider} disabled={!superadmin} key={`a-${astrologyProvider}`}>
+            <select name="ASTROLOGY_PROVIDER" defaultValue={astrologyProvider} key={`a-${astrologyProvider}`}>
               <option value="mock">mock</option>
               <option value="prokerala">prokerala</option>
               <option value="astrologyapi">astrologyapi</option>
@@ -187,7 +179,6 @@ export function SettingsScreen() {
             <input
               name="ASTROLOGY_FALLBACK_PROVIDER"
               defaultValue={valueFor("ASTROLOGY_FALLBACK_PROVIDER")?.value || ""}
-              disabled={!superadmin}
               placeholder="e.g. astrologyapi"
               key={`fb-${valueFor("ASTROLOGY_FALLBACK_PROVIDER")?.value || ""}`}
             />
@@ -197,7 +188,6 @@ export function SettingsScreen() {
             <input
               name="ASTROLOGY_VENDORS"
               defaultValue={valueFor("ASTROLOGY_VENDORS")?.value || ""}
-              disabled={!superadmin}
               placeholder="prokerala,astrologyapi,local,mock"
               key={`v-${valueFor("ASTROLOGY_VENDORS")?.value || ""}`}
             />
@@ -207,7 +197,6 @@ export function SettingsScreen() {
             <input
               name="PROKERALA_CLIENT_ID"
               defaultValue={valueFor("PROKERALA_CLIENT_ID")?.value || ""}
-              disabled={!superadmin}
               key={`id-${valueFor("PROKERALA_CLIENT_ID")?.value || ""}`}
             />
           </div>
@@ -216,7 +205,7 @@ export function SettingsScreen() {
             <input
               name="ASTROLOGYAPI_USER_ID"
               defaultValue={valueFor("ASTROLOGYAPI_USER_ID")?.value || ""}
-              disabled={!superadmin}
+              placeholder="Leave blank for ak- trial tokens"
               key={`au-${valueFor("ASTROLOGYAPI_USER_ID")?.value || ""}`}
             />
           </div>
@@ -225,37 +214,30 @@ export function SettingsScreen() {
             <input
               name="PROKERALA_CLIENT_SECRET"
               type="password"
-              placeholder={superadmin ? "Leave blank to keep current override" : "••••"}
-              disabled={!superadmin}
+              placeholder="Leave blank to keep current override"
               autoComplete="off"
             />
-            {superadmin ? (
-              <label className="muted" style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
-                <input type="checkbox" name="clear_PROKERALA_CLIENT_SECRET" /> Clear secret override (use Render env)
-              </label>
-            ) : null}
+            <label className="muted" style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
+              <input type="checkbox" name="clear_PROKERALA_CLIENT_SECRET" /> Clear secret override (use Render env)
+            </label>
           </div>
           <div className="field">
             <label>ASTROLOGYAPI_API_KEY {valueFor("ASTROLOGYAPI_API_KEY")?.set ? `(${valueFor("ASTROLOGYAPI_API_KEY")?.masked})` : ""}</label>
             <input
               name="ASTROLOGYAPI_API_KEY"
               type="password"
-              placeholder={superadmin ? "Leave blank to keep current override" : "••••"}
-              disabled={!superadmin}
+              placeholder="Leave blank to keep current override"
               autoComplete="off"
             />
-            {superadmin ? (
-              <label className="muted" style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
-                <input type="checkbox" name="clear_ASTROLOGYAPI_API_KEY" /> Clear AstrologyAPI key override
-              </label>
-            ) : null}
+            <label className="muted" style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
+              <input type="checkbox" name="clear_ASTROLOGYAPI_API_KEY" /> Clear AstrologyAPI key override
+            </label>
           </div>
           <div className="field">
             <label>ASTROLOGYAPI_BASE_URL</label>
             <input
               name="ASTROLOGYAPI_BASE_URL"
               defaultValue={valueFor("ASTROLOGYAPI_BASE_URL")?.value || ""}
-              disabled={!superadmin}
               placeholder="https://json.astrologyapi.com/v1"
               key={`ab-${valueFor("ASTROLOGYAPI_BASE_URL")?.value || ""}`}
             />
@@ -266,7 +248,7 @@ export function SettingsScreen() {
         <div className="form-grid">
           <div className="field">
             <label>LLM_PROVIDER</label>
-            <select name="LLM_PROVIDER" defaultValue={llmProvider} disabled={!superadmin} key={`l-${llmProvider}`}>
+            <select name="LLM_PROVIDER" defaultValue={llmProvider} key={`l-${llmProvider}`}>
               <option value="mock">mock</option>
               <option value="azure">azure</option>
             </select>
@@ -276,7 +258,6 @@ export function SettingsScreen() {
             <input
               name="AZURE_OPENAI_DEPLOYMENT"
               defaultValue={valueFor("AZURE_OPENAI_DEPLOYMENT")?.value || ""}
-              disabled={!superadmin}
               key={`d-${valueFor("AZURE_OPENAI_DEPLOYMENT")?.value || ""}`}
             />
           </div>
@@ -285,7 +266,6 @@ export function SettingsScreen() {
             <input
               name="AZURE_OPENAI_ENDPOINT"
               defaultValue={valueFor("AZURE_OPENAI_ENDPOINT")?.value || ""}
-              disabled={!superadmin}
               key={`e-${valueFor("AZURE_OPENAI_ENDPOINT")?.value || ""}`}
             />
           </div>
@@ -294,7 +274,6 @@ export function SettingsScreen() {
             <input
               name="AZURE_OPENAI_API_VERSION"
               defaultValue={valueFor("AZURE_OPENAI_API_VERSION")?.value || ""}
-              disabled={!superadmin}
               key={`v-${valueFor("AZURE_OPENAI_API_VERSION")?.value || ""}`}
             />
           </div>
@@ -303,34 +282,25 @@ export function SettingsScreen() {
             <input
               name="AZURE_OPENAI_API_KEY"
               type="password"
-              placeholder={superadmin ? "Leave blank to keep current override" : "••••"}
-              disabled={!superadmin}
+              placeholder="Leave blank to keep current override"
               autoComplete="off"
             />
-            {superadmin ? (
-              <label className="muted" style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
-                <input type="checkbox" name="clear_AZURE_OPENAI_API_KEY" /> Clear secret override (use Render env)
-              </label>
-            ) : null}
+            <label className="muted" style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
+              <input type="checkbox" name="clear_AZURE_OPENAI_API_KEY" /> Clear secret override (use Render env)
+            </label>
           </div>
         </div>
 
         <div className="action-bar" style={{ marginTop: 14 }}>
-          {superadmin ? (
-            <button className="btn btn-primary" type="submit" disabled={busy}>
-              Save overrides
-            </button>
-          ) : null}
-          {superadmin ? (
-            <button className="btn" type="button" disabled={busy} onClick={() => void testAstrology()}>
-              Test astrology
-            </button>
-          ) : null}
-          {superadmin ? (
-            <button className="btn" type="button" disabled={busy} onClick={() => void testLlm()}>
-              Test AI chat
-            </button>
-          ) : null}
+          <button className="btn btn-primary" type="submit" disabled={busy}>
+            Save overrides
+          </button>
+          <button className="btn" type="button" disabled={busy} onClick={() => void testAstrology()}>
+            Test astrology
+          </button>
+          <button className="btn" type="button" disabled={busy} onClick={() => void testLlm()}>
+            Test AI chat
+          </button>
         </div>
         {error ? <p className="error">{error}</p> : null}
         {status ? <p className="muted">{status}</p> : null}

@@ -81,6 +81,32 @@ test("astrologyapi adapter posts with basic auth", async () => {
   await assert.rejects(() => failing.getKundli(birth), /astrologyapi_request_failed/);
 });
 
+test("astrologyapi adapter uses x-astrologyapi-key for ak- tokens", async () => {
+  const calls = [];
+  const provider = createAstrologyApiProvider({
+    userId: "",
+    apiKey: "ak-test-token",
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return { ok: true, async json() { return { ok: true }; } };
+    },
+  });
+  await provider.getKundli(birth);
+  assert.equal(calls[0].init.headers["x-astrologyapi-key"], "ak-test-token");
+  assert.equal(calls[0].init.headers.Authorization, undefined);
+
+  const chained = createAstrologyProvider(
+    {
+      astrologyVendors: "astrologyapi,mock",
+      astrologyApiKey: "ak-only",
+      astrologyApiUserId: "",
+    },
+    null,
+    async () => ({ ok: true, async json() { return {}; } }),
+  );
+  assert.ok(chained.adapters.includes("astrologyapi"));
+});
+
 test("prokerala extended endpoints and unsupported helper", async () => {
   const provider = createProkeralaAstrologyProvider({
     clientId: "id",

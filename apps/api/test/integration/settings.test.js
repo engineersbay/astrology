@@ -34,7 +34,7 @@ function config(overrides = {}) {
   };
 }
 
-test("admin can GET settings; non-admin 403; superadmin PUT rebuilds providers", async () => {
+test("only superadmin can GET/PUT settings; admin and user get 403", async () => {
   const store = createMemoryStore();
   const base = config();
   const runtime = {
@@ -86,7 +86,10 @@ test("admin can GET settings; non-admin 403; superadmin PUT rebuilds providers",
   const denied = await request(app).get("/v1/admin/settings").set("Authorization", `Bearer ${userTok}`);
   assert.equal(denied.status, 403);
 
-  const listed = await request(app).get("/v1/admin/settings").set("Authorization", `Bearer ${adminTok}`);
+  const adminGet = await request(app).get("/v1/admin/settings").set("Authorization", `Bearer ${adminTok}`);
+  assert.equal(adminGet.status, 403);
+
+  const listed = await request(app).get("/v1/admin/settings").set("Authorization", `Bearer ${superTok}`);
   assert.equal(listed.status, 200);
   assert.ok(Array.isArray(listed.body.items));
 

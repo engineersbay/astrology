@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { isStaff, useAuth } from "./auth";
+import { isStaff, isSuperAdmin, useAuth } from "./auth";
 import { loadCapabilities, screenIsLive, type CapInfo } from "./capabilities";
 import { LANG_OPTIONS, useLang } from "./i18n";
 import { LiveModuleScreen } from "./live-module-screen";
@@ -35,6 +35,7 @@ export function App() {
   const [navOpen, setNavOpen] = useState(false);
   const [capabilities, setCapabilities] = useState<Record<string, CapInfo>>({});
   const staff = isStaff(user?.role);
+  const superadmin = isSuperAdmin(user?.role);
 
   useEffect(() => {
     const onResize = () => {
@@ -63,8 +64,13 @@ export function App() {
   }
 
   const visibleNav = useMemo(
-    () => NAV.filter((item) => !item.staffOnly || staff),
-    [staff],
+    () =>
+      NAV.filter((item) => {
+        if (item.superadminOnly) return superadmin;
+        if (item.staffOnly) return staff;
+        return true;
+      }),
+    [staff, superadmin],
   );
 
   const groups = useMemo(() => {
@@ -183,7 +189,7 @@ export function App() {
                 <button type="button" className="tool-btn" title={screenLabel("panchang")} onClick={() => go("panchang")}>
                   ☀
                 </button>
-                {staff ? (
+                {superadmin ? (
                   <button type="button" className="tool-btn" title={screenLabel("settings")} onClick={() => go("settings")}>
                     ⚙
                   </button>

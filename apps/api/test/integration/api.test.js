@@ -302,6 +302,15 @@ test("CORS allows the static site origin and a database error stays a 500", asyn
   const preflight = await request(app).options("/v1/clients").set("Origin", "http://localhost:5175");
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers["access-control-allow-origin"], "http://localhost:5175");
+  assert.equal(preflight.headers["access-control-allow-methods"], "GET, POST, PUT, OPTIONS");
+
+  const settingsPreflight = await request(app)
+    .options("/v1/admin/settings")
+    .set("Origin", "http://localhost:5175")
+    .set("Access-Control-Request-Method", "PUT");
+  assert.equal(settingsPreflight.status, 204);
+  assert.equal(settingsPreflight.headers["access-control-allow-origin"], "http://localhost:5175");
+  assert.equal(settingsPreflight.headers["access-control-allow-methods"], "GET, POST, PUT, OPTIONS");
 
   const blocked = await request(app).get("/health").set("Origin", "https://evil.example");
   assert.equal(blocked.status, 200);

@@ -4,8 +4,17 @@ import { assertBirth, normalizeTob } from "./astrology-prokerala.js";
 /**
  * Second vendor: AstrologyAPI.com (VedicRishi JSON API).
  * Fills KP / Lal Kitab / extended chart gaps when credentials are set.
- * Docs: https://astrologyapi.com — Basic Auth userId:apiKey
+ * Auth:
+ * - Trial / access tokens (`ak-…`): header `x-astrologyapi-key`
+ * - Legacy dashboard keys: Basic Auth userId:apiKey
  */
+export function usesAstrologyApiHeaderAuth(apiKey, userId) {
+  const key = String(apiKey || "").trim();
+  if (!key) return false;
+  if (key.startsWith("ak-")) return true;
+  return !String(userId || "").trim();
+}
+
 export function createAstrologyApiProvider({
   userId,
   apiKey,
@@ -29,8 +38,14 @@ export function createAstrologyApiProvider({
   });
 
   function authHeader() {
+    const headers = { "Content-Type": "application/json", Accept: "application/json" };
+    if (usesAstrologyApiHeaderAuth(apiKey, userId)) {
+      headers["x-astrologyapi-key"] = String(apiKey).trim();
+      return headers;
+    }
     const token = Buffer.from(`${userId}:${apiKey}`).toString("base64");
-    return { Authorization: `Basic ${token}`, "Content-Type": "application/json", Accept: "application/json" };
+    headers.Authorization = `Basic ${token}`;
+    return headers;
   }
 
   async function apiPost(path, body) {
