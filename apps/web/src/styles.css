@@ -37,6 +37,13 @@ body {
   font-family: var(--font-ui);
   color: var(--ink);
   background: #1c1612;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+#root {
+  min-height: 100%;
+  min-height: 100dvh;
 }
 
 button,
@@ -226,10 +233,15 @@ button {
 
 .auth-gate {
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   display: grid;
   grid-template-rows: auto 1fr;
-  padding: max(18px, env(safe-area-inset-top)) 28px max(24px, env(safe-area-inset-bottom));
+  padding:
+    max(18px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
 }
 
 .auth-sky {
@@ -353,8 +365,8 @@ button {
 
 .auth-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
-  gap: clamp(28px, 5vw, 64px);
+  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  gap: clamp(20px, 5vw, 64px);
   align-items: center;
   max-width: 1120px;
   width: 100%;
@@ -421,10 +433,12 @@ button {
 .auth-panel {
   justify-self: end;
   width: min(400px, 100%);
+  max-width: 100%;
+  min-width: 0;
   background: linear-gradient(180deg, rgba(255, 253, 248, 0.98), rgba(255, 248, 232, 0.94));
   color: var(--ink);
   border-radius: 18px;
-  padding: 28px 26px 26px;
+  padding: clamp(18px, 4vw, 28px) clamp(16px, 3.5vw, 26px);
   border: 1px solid rgba(240, 193, 75, 0.35);
   box-shadow:
     0 24px 60px rgba(16, 10, 8, 0.45),
@@ -449,20 +463,100 @@ button {
 .auth-google {
   display: grid;
   gap: 10px;
+  width: 100%;
+  min-width: 0;
 }
 
 .auth-google .google-slot {
+  display: flex;
   justify-content: stretch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.auth-google .google-slot > div,
+.auth-google .google-slot iframe {
+  max-width: 100% !important;
 }
 
 .auth-google .google-slot > div {
-  margin: 0 auto;
+  margin: 0 !important;
+  width: 100% !important;
 }
 
 .login-error {
   color: var(--danger);
   font-size: 0.85rem;
   margin: 0;
+}
+
+@media (max-width: 900px) {
+  .auth-main {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    align-items: stretch;
+    min-height: 0;
+    padding-bottom: 12px;
+  }
+
+  .auth-brand {
+    text-align: left;
+  }
+
+  .auth-title {
+    font-size: clamp(2.4rem, 11vw, 3.4rem);
+  }
+
+  .auth-lead {
+    max-width: none;
+  }
+
+  .auth-points {
+    margin-top: 18px;
+  }
+
+  .auth-panel {
+    justify-self: stretch;
+    width: 100%;
+    order: -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .auth-gate {
+    padding:
+      max(14px, env(safe-area-inset-top))
+      14px
+      max(18px, env(safe-area-inset-bottom));
+  }
+
+  .auth-top {
+    margin-bottom: 16px;
+  }
+
+  .auth-wordmark-title {
+    font-size: 1.15rem;
+  }
+
+  .auth-panel {
+    border-radius: 14px;
+    padding: 18px 16px 16px;
+  }
+
+  .auth-panel h2 {
+    font-size: 1.65rem;
+  }
+
+  .auth-panel-copy {
+    font-size: 0.88rem;
+    margin-bottom: 14px;
+  }
+
+  .auth-points li {
+    font-size: 0.88rem;
+  }
 }
 
 .field {
@@ -1234,6 +1328,12 @@ table.data tr:nth-child(even) td {
   animation: fadeIn 0.22s ease;
 }
 
+@media (max-width: 1100px) {
+  .agent-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 980px) {
   .dash-grid,
   .horo-layout,
@@ -1248,6 +1348,10 @@ table.data tr:nth-child(even) td {
     grid-template-columns: 1fr;
   }
 
+  .module-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+
   .login-hero {
     padding: 28px 24px 12px;
     justify-content: flex-start;
@@ -1260,6 +1364,14 @@ table.data tr:nth-child(even) td {
   .login-card {
     margin: 12px 20px 28px;
     width: auto;
+  }
+
+  .report-pane {
+    max-height: none;
+  }
+
+  .tabs-inline {
+    flex-wrap: nowrap;
   }
 }
 
@@ -1476,6 +1588,50 @@ table.data tr:nth-child(even) td {
 
   .proto-brand {
     font-size: 1.15rem;
+  }
+
+  .module-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .module-tile {
+    padding: 10px;
+    min-height: 72px;
+  }
+
+  .agent-card {
+    padding: 12px;
+  }
+
+  .panel-title h2,
+  .panel-title h3 {
+    font-size: 1.15rem;
+  }
+
+  .app-frame {
+    border-radius: 0;
+    min-height: calc(100dvh - 58px);
+  }
+
+  .frame-wrap {
+    padding: 0;
+  }
+
+  .select,
+  select,
+  input,
+  textarea,
+  button.btn {
+    font-size: 16px; /* avoid iOS zoom on focus */
+  }
+
+  .data th,
+  .data td,
+  table.data th,
+  table.data td {
+    padding: 8px 7px;
+    font-size: 0.82rem;
   }
 
   .nav-item {
@@ -2046,8 +2202,27 @@ table.data tr:nth-child(even) td {
 .google-slot {
   display: flex;
   justify-content: center;
+  align-items: center;
   min-height: 44px;
+  width: 100%;
+  max-width: 100%;
   margin: 8px 0 4px;
+  overflow: hidden;
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .proto-shell {
+    grid-template-columns: 210px 1fr;
+  }
+
+  .proto-sidebar {
+    padding: 12px 8px;
+  }
+
+  .nav-item {
+    font-size: 0.86rem;
+    padding: 8px 10px;
+  }
 }
 
 .preview-save {

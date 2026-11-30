@@ -46,6 +46,27 @@ export function LoginScreen() {
   useEffect(() => {
     if (!googleReady || !slotRef.current) return;
     let cancelled = false;
+    let resizeTimer: number | undefined;
+
+    const renderGoogleButton = () => {
+      if (cancelled || !slotRef.current || !window.google?.accounts?.id) return;
+      const slotWidth = Math.floor(slotRef.current.getBoundingClientRect().width || 280);
+      const width = Math.max(200, Math.min(400, slotWidth));
+      slotRef.current.innerHTML = "";
+      window.google.accounts.id.renderButton(slotRef.current, {
+        theme: "outline",
+        size: "large",
+        width,
+        text: "signin_with",
+        shape: "rectangular",
+      });
+    };
+
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(renderGoogleButton, 120);
+    };
+
     (async () => {
       try {
         if (!window.google?.accounts?.id) {
@@ -75,19 +96,17 @@ export function LoginScreen() {
           });
           gisInitialized = true;
         }
-        slotRef.current.innerHTML = "";
-        window.google.accounts.id.renderButton(slotRef.current, {
-          theme: "outline",
-          size: "large",
-          width: 320,
-          text: "signin_with",
-        });
+        renderGoogleButton();
+        window.addEventListener("resize", onResize);
       } catch {
         if (!cancelled) setAuthError("Could not load Google Sign-In.");
       }
     })();
+
     return () => {
       cancelled = true;
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener("resize", onResize);
     };
   }, [googleReady, setAuthError]);
 
