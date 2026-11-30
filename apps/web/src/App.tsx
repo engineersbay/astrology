@@ -58,7 +58,8 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = navOpen ? "hidden" : "";
+    document.body.classList.toggle("nav-lock", navOpen);
+    return () => document.body.classList.remove("nav-lock");
   }, [navOpen]);
 
   useEffect(() => {
@@ -169,10 +170,10 @@ export function App() {
               <strong>{screenLabel(screen)}</strong>
             </div>
           </div>
-          <div className="topbar-right" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
-              {t("language")}
-              <select value={lang} onChange={(e) => setLanguage(e.target.value as typeof lang)}>
+          <div className="topbar-right">
+            <label className="muted topbar-lang" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
+              <span className="lang-label">{t("language")}</span>
+              <select value={lang} onChange={(e) => setLanguage(e.target.value as typeof lang)} aria-label={t("language")}>
                 {LANG_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}
@@ -180,7 +181,9 @@ export function App() {
                 ))}
               </select>
             </label>
-            <span className="badge-mock">{user.name || user.email}</span>
+            <span className="badge-mock" title={user.name || user.email}>
+              {user.name || user.email}
+            </span>
           </div>
         </div>
 

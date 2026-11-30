@@ -240,6 +240,11 @@ export function AgentFab() {
     bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
   }, [messages, open, busy, loadingHistory]);
 
+  useEffect(() => {
+    document.body.classList.toggle("agent-lock", open);
+    return () => document.body.classList.remove("agent-lock");
+  }, [open]);
+
   async function persist(next: AgentMsg[]) {
     writeLocal(user?.id, clientId, next);
     setHistoryMeta({ turns: meaningfulCount(next), updatedAt: next[next.length - 1]?.at || null });
@@ -329,10 +334,15 @@ export function AgentFab() {
 
   const ui = (
     <>
-      <button type="button" className="agent-fab" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button
+        type="button"
+        className={`agent-fab ${open ? "agent-open" : ""}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
         ✦ <span>Agent</span>
       </button>
-      <div className={`agent-chat ${open ? "open" : ""}`} role="dialog" aria-label="Astro Agent">
+      <div className={`agent-chat ${open ? "open" : ""}`} role="dialog" aria-label="Astro Agent" aria-modal={open}>
         <div className="agent-chat-head">
           <div>
             <strong>Astro Agent</strong>
